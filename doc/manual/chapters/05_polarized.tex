@@ -1,0 +1,83 @@
+\chapter{Polarized cross-section differences}
+\label{ch:polarized}
+
+\code{radcor pol} applies the same calculation separately to two cross-section \emph{differences}, e.g.\
+$\Delta\sigma_\parallel$ and $\Delta\sigma_\perp$ (``configurations'' 1 and 2). It uses the \textbf{unpolarized}
+radiating formula on a polarized difference. The spin-dependent internal corrections (spin-dependent bremsstrahlung and
+vertex terms, as in POLRAD) are not included \tagE.
+
+\paragraph{What is being corrected.} In a polarized experiment the observables are differences of cross sections
+for opposite beam (or target) spin orientations, with the target spin parallel or perpendicular to the beam:
+$\Delta\sigma_\parallel=\sigma^{\downarrow\Uparrow}-\sigma^{\uparrow\Uparrow}$ and similarly $\Delta\sigma_\perp$ (sign
+conventions vary between experiments). They are radiated just like ordinary cross sections, and radcor++ treats each
+of them as if it were an unpolarized cross section: same soft factor, same kernels, same iteration. A difference can be
+negative and can change sign (Fig.~\ref{fig:pol}); the method is linear and does not need positivity. The procedure for
+incomplete coverage (Chapter~\ref{ch:recipe}) applies to each difference, with a model for each.
+
+\section{Input}
+
+The same formats as for \code{radcor unpol} (\S\ref{sec:files-formats}). In CSV, the column \code{config} (1 or 2) says
+which difference a row belongs to, and both configurations must have the same $\nu$ points. The beginning of the
+distributed example, converted with \code{radcor convert pol} and with the default columns removed:
+\begin{plaintext}
+#! kind=pol Z=1 A=1 theta=13.07
+E0,config,nu,xs,stat,t_before,t_after
+4005,1,536,-0.0019154,0,1e-06,1e-06
+4005,1,541.2,-0.0032254,0,1e-06,1e-06
+...
+4005,2,536,0.0031176,0,1e-06,1e-06
+...
+\end{plaintext}
+The original polarized Fortran reads instead two files: \code{input/radcor\_input.dat}, with the same first lines as
+\code{ele-input} (\S\ref{sec:eleinput}), and the table \code{input/ds.inp}, one row per point,
+\code{E0 nu W Dsig1 err1 Dsig2 err2}; a negative error excludes the point for that configuration. \code{radcor pol}
+reads them too (format \code{pol}), and \code{radcor convert pol} turns them into CSV. The example distributed with
+radcor++ (\code{data/e94010/pol}) is in that format:
+\begin{plaintext}
+# Kinematics: 5.775 GeV, 13.07 degrees, Hall C HMS
+# First 7 spectra are fake input from MAID2003+HallC model
+# Last Spectra is data
+#E0      NU    W         DeltaSig_par   Error          DeltaSig_per   Error
+ 4005.0  536.0 1080.0   -0.19154E-02    0.00000E+00    0.31176E-02    0.00000E+00
+ 4005.0  541.2 1085.0   -0.32254E-02    0.00000E+00    0.40812E-02    0.00000E+00
+\end{plaintext}
+
+\section{Output}
+The main output (default name \code{output/ds.rc3}, as the original) has the row format
+\code{E0  nu  W  Dsig1\_Born  err1  Dsig2\_Born  err2}; \code{--details} and \code{--root} give every term per point and
+configuration (column \code{conf}). Errors are copied unchanged, there is no systematic
+column, and $W$ uses the proton mass.
+
+\section{Differences from \code{radcor unpol}}
+\begin{itemize}
+  \item $M_T=A\times938.272$ by default (option \code{amass}; \code{radcor unpol} uses 931.494);
+  \item no collisional-loss shift and no finite-acceptance factor;
+  \item the output stage interpolates linearly, without extrapolation;
+  \item with \code{--fortran}: the defects B-1 and B-2 of the original polarized program, as in the unpolarized one;
+    its uninitialised variables (B-7) do not exist in radcor++.
+\end{itemize}
+
+\section{The example}
+
+The example has seven MAID ``model'' spectra (4005--5505~MeV, essentially no material) and one data spectrum
+(5755~MeV, $t_b=t_a=0.0394$). The data were taken at a single beam energy, so the lower beam energies needed by the tail
+integrals (Chapter~\ref{ch:concepts}) are supplied by a model, MAID2003 with a Hall C fit. This is a mix of
+strategies A and B: data-driven where data exist, model-driven elsewhere.
+
+All eight spectra are unfolded as if they were measured, radiated spectra. The original code has a switch for this case,
+\code{THEORY=.TRUE.} with \code{NF=7} (\Pl{130}, \Pl{138}, \Pl{335}, \Pl{372}). It would keep the first seven spectra as given
+and use them only as the model, but it is off in the shipped code. Whether the MAID
+spectra are Born or radiated is unknown \tagU. If they are Born, they should not be corrected
+(\code{THEORY} on). As shipped, a Born model is ``corrected'' as if it contained radiation, and the model used for the
+data spectrum's tails is wrong by roughly the size of the correction. If they were radiated beforehand, the shipped
+setting is right. Figure~\ref{fig:pol} shows input and output.
+The shipped Fortran and \code{radcor pol --fortran} both reproduce \code{ds.rc3.safe}.
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\linewidth]{figures/pol.pdf}
+  \caption[Polarized example]{Polarized example. Top row $\Delta\sigma_\parallel$, bottom row $\Delta\sigma_\perp$.
+  Columns: three of the seven MAID spectra (dashed grey: input, solid: unfolded) and the data spectrum at 5755~MeV (open:
+  input, filled: unfolded). The vertical scale is shared along each row.}
+  \label{fig:pol}
+\end{figure}

@@ -1,0 +1,108 @@
+\chapter{Overview}
+\label{ch:overview}
+
+\section{What radcor++ does}
+
+radcor++ takes inclusive electron-scattering cross sections $d^2\sigma/d\Omega\,dE'$ measured at \emph{one}
+scattering angle and returns the Born (non-radiative) cross section at the same points. In the Born cross section the
+electron has not radiated before or after the hard scattering, has not lost energy by ionisation, and the vertex and
+vacuum-polarisation loops are removed. In short: \textbf{measured data in, radiation-corrected data out}, with
+statistical and systematic errors and every term of the calculation. It can also do the opposite: take a Born model
+and compute what it looks like with radiation (``folding'').
+
+If the words \emph{Born}, \emph{radiated}, \emph{folding}, \emph{unfolding} or \emph{tail} are not familiar,
+read Chapter~\ref{ch:concepts} first. It explains them without formulas.
+
+The method is the iterative unfolding of Mo and Tsai~\cite{MT}, \S IV, with the radiating
+formula of Stein \emph{et al.}~\cite{Stein}, Eq.~(A82). Three ingredients enter each measured point
+$(\Es,\Ep)$:
+\begin{enumerate}
+  \item a \textbf{soft-photon and vertex factor} that multiplies the Born cross section at the same kinematics;
+  \item an integral over the \textbf{incident-energy tail}: the electron radiated \emph{before} scattering, so it
+        scattered at a lower energy $\Es'<\Es$;
+  \item an integral over the \textbf{scattered-energy tail}: the electron radiated \emph{after} scattering, so it left
+        the vertex with $\Ep'>\Ep$.
+\end{enumerate}
+The two integrals need the Born cross section at kinematics that were not measured: lower beam energies and higher
+scattered energies, down to the elastic threshold. radcor++ builds them from the input spectra and, where those do
+not reach, from a model tuned to the data. Chapter~\ref{ch:recipe} shows how, step by step.
+
+\section{Where radcor++ comes from}
+
+radcor++ started as a C++17 translation of \code{nradcor}, the Fortran unfolding program of L.~Whitney (SLAC),
+based on G.~Miller's thesis~\cite{Miller} and modified by K.~Slifer for JLab experiment E94-010 (2003--2005). The
+translation was first made exact, then improved:
+\begin{itemize}
+  \item every defect found in the original is fixed in the default settings, documented and measured
+    (Chapter~\ref{ch:issues});
+  \item calculations are in double precision;
+  \item the corrections specific to E94-010 (collisional-loss shift, finite-acceptance tables) are options, off by
+    default;
+  \item a procedure for real data that do not cover all the kinematics the correction needs
+    (Chapter~\ref{ch:recipe}), with the correct statistical errors;
+  \item input as CSV tables, ROOT trees or Python arrays, a per-point output of every term, input validation;
+  \item a validation against an independent code (\S\ref{sec:externals}).
+\end{itemize}
+For comparisons with the original, \code{radcor --fortran} reproduces it \emph{byte for byte}, defects included.
+Part~\ref{part:fortran} documents the original programs.
+
+\section{Quick start}
+\begin{shell}
+# in the top directory of radcor++
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j8
+ctest --test-dir build                        # parity with the original, input formats, Python
+
+build/radcor check unpol --input mydata.csv   # validate an input
+build/radcor unpol --input mydata.csv --details details.txt --root details.root
+\end{shell}
+For data that do not cover all the kinematics the correction needs (the usual case), use the procedure of
+Chapter~\ref{ch:recipe}:
+\begin{shell}
+python3 examples/recipe/recipe.py mydata.csv out     # with your model in my_model.py
+\end{shell}
+
+\section{How to read this manual}
+
+\begin{description}[leftmargin=1.5em]
+  \item[Part~I, using radcor++.] Concepts and vocabulary (Chapter~\ref{ch:concepts}); the step-by-step guide to
+    correcting real data, with what comes from the data and what from a model (Chapter~\ref{ch:recipe}); input and
+    output files (Chapter~\ref{ch:files}); the program, its options and its library (Chapter~\ref{ch:cpp});
+    polarized cross-section differences (Chapter~\ref{ch:polarized}).
+  \item[Part~II, physics and validation.] The physics and the algorithm, written for someone who has to judge whether
+    the result can be trusted; the validation; every known limitation and defect with its measured size.
+  \item[Part~III, the original Fortran.] How to build and run \code{nradcor}, its input and output, and how it differs
+    from radcor++.
+\end{description}
+
+Statements carry an evidence label wherever it matters:
+\tagE~\emph{established} (paper equation and page, \code{file:line}, or a numerical test shown here);
+\tagP~\emph{plausible} (expectation, not checked);
+\tagU~\emph{unknown}. Papers are cited as [MT]~\cite{MT}, [St]~\cite{Stein} and [Mi]~\cite{Miller}.
+References such as \U{494} are line numbers of the original Fortran (Part~\ref{part:fortran}), given where radcor++
+implements a specific piece of it. Energies are in MeV and angles in degrees.
+
+\begin{notebox}[Reference data set]
+Most examples use the E94-010 data distributed with the original code and included with radcor++
+(\code{data/e94010}, \S\ref{sec:cpp-layout}): $^3$He, $\theta=15.5^\circ$, six spectra
+at $E_0=862$, 1717, 2580, 3382, 4239 and 5058~MeV, 1031 points (Fig.~\ref{fig:spectra}).
+\end{notebox}
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\linewidth]{figures/spectra.pdf}
+  \caption[E94-010 input spectra]{The E94-010 input spectra, plotted at the kinematics used with the E94-010
+  collisional-loss shift (\S\ref{sec:closs}). The quasi-elastic peak and the resonance region are visible in every
+  spectrum. At the higher energies the first point is far above the elastic peak.}
+  \label{fig:spectra}
+\end{figure}
+
+\section{Status and plans}
+\begin{itemize}
+  \item Physics upgrades, each to be switchable and quantified: the elastic radiative tail; equal-$W$ interpolation
+    between spectra; material-dependent $b$ and $\xi$; spin-dependent internal corrections for polarized data.
+  \item Understanding the 1.5--4\% difference with the Hall~C code \code{rc-externals} when target material is present
+    (\S\ref{sec:externals}).
+  \item The statistical error of the plain \code{radcor} command (B-10); the recipe module already returns the right
+    one.
+  \item Compiled Python bindings; a configuration file.
+\end{itemize}

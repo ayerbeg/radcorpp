@@ -1,0 +1,224 @@
+\chapter{Physics of the radiative correction}
+\label{ch:physics}
+
+\section{Processes}
+
+An electron of energy $\Es$ scatters off the target and leaves with energy $\Ep$ at angle $\theta$.
+The measured cross section differs from the one-photon-exchange (Born) cross section $\sB(\Es,\Ep)$ because of:
+
+\begin{description}[leftmargin=1.5em]
+  \item[Internal bremsstrahlung and virtual corrections.] A real photon is emitted in the field of the
+    nucleus taking part in the scattering. Loops are present too: the vertex correction (a virtual photon exchanged
+    between the incoming and outgoing electron) and vacuum polarisation (the exchanged photon briefly turning into
+    an $e^+e^-$ pair). Taken separately, soft real emission and the loops are both infinite: the infrared divergence.
+    The infinities cancel in the sum, because a detector cannot tell ``no photon'' from ``a photon of zero energy''.
+    What remains is finite, but it depends on the energy $\Delta$ below which photons are counted as ``soft''
+    ([MT] \S II). The same $\Delta$ appears in the hard-photon integrals with the opposite sign, so the total does not
+    depend on it.
+  \item[External bremsstrahlung.] Radiation in the field of \emph{other} nuclei, in the target material
+    and windows before ($t_b$) and after ($t_a$) the vertex. The probability is proportional to the thickness in
+    radiation lengths, so a thicker target means larger corrections. It also depends on where along the target the
+    scattering happened. The code uses the average: half the target before and half after.
+  \item[Ionisation (Landau) straggling.] Collisional energy loss to the atomic electrons of the same material. Its
+    \emph{most probable} value (a few MeV) is treated as a fixed shift (\S\ref{sec:closs}). Its \emph{fluctuation} has
+    a long tail towards large losses (the Landau distribution). This tail enters through the parameter $\xi$ (an energy:
+    0.3--0.5~MeV with the code's formula, Eq.~(\ref{eq:R}), for E94-010) and gives the $\xi/(2\omega^2)$ terms of the kernels: the probability of losing an
+    energy $\omega\gg\xi$ in a single collision.
+\end{description}
+
+Hadronic radiation, two-photon exchange and Coulomb distortion are \textbf{not} included
+(\code{VCOUL}${}=0$; \S\ref{sec:fortran-not}).
+
+\section{Equivalent radiator}
+
+A slab of material of $t$ radiation lengths makes an electron emit a photon carrying a fraction $v$ of its energy with
+probability per unit $v$ of approximately
+\begin{equation}
+  \frac{dP}{dv}\simeq\frac{b\,t}{v}\,\phi(v),\qquad \phi(v)=1-v+\tfrac34v^2 \qquad(\text{complete screening}),
+  \label{eq:brems}
+\end{equation}
+the right panel of Fig.~\ref{fig:kernel}. The $1/v$ makes soft photons by far the most likely; $\phi$ cuts the
+spectrum off towards $v=1$. The constant $b\approx4/3$ fixes the normalisation in units of the radiation length.
+
+Internal bremsstrahlung, emitted at the vertex itself, has almost the same spectrum in the peaking approximation (the
+photon is emitted exactly along the incoming or outgoing electron). It can therefore be represented by an
+\emph{equivalent radiator}, a fictitious slab of thickness
+\begin{equation}
+  t_r = \frac{1}{b}\,\frac{\alpha}{\pi}\left[\ln\frac{Q^2}{m_e^2}-1\right],\qquad Q^2 = 4\Es\Ep\sin^2\tfrac{\theta}{2},
+  \label{eq:tr}
+\end{equation}
+placed before and after the vertex ([MT] Eq.~(III.14), p.~213; [St] A57). With it, one formula handles internal
+and external radiation together: wherever $t_b$ appears, the code uses $t_b'=t_b+t_r$, and likewise for $t_a$. Since $t_r$
+is defined with a $1/b$, the product $b\,t_r$ does not depend on $b$. $t_r$ grows only logarithmically with $Q^2$. For E94-010, $t_r=\numtreightsixtwo$ at $Q^2=\numqqeightsixtwo$~GeV$^2$ and $t_r=\numtrthreethreeeightone$ at
+$Q^2=\numqqthreethreeeightone$~GeV$^2$ (Fig.~\ref{fig:kernel}). The external thicknesses in the
+input are $t_b\simeq0.007$--$0.008$ and $t_a\simeq0.037$--$0.075$ r.l. Internal and external radiation are
+therefore of the same size, and both matter.
+
+The constant $b$ is
+\begin{equation}
+  b=\frac43\left\{1+\frac19\,\frac{Z+1}{Z+\eta}\left[\ln\!\left(183Z^{-1/3}\right)\right]^{-1}\right\},\qquad
+  \eta=\frac{\ln(1440Z^{-2/3})}{\ln(183Z^{-1/3})},
+  \label{eq:b}
+\end{equation}
+([MT] A.4--A.5, p.~226; [St] A45--A46). For $Z=2$ this gives $b=1.360$; Stein quotes $b\approx1.357$.
+\textbf{The code uses $b=4/3$} (\U{495}, with the comment ``\code{! A45}''), \tagE. The effect is in
+\S\ref{sec:b}.
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\linewidth]{figures/kernel.pdf}
+  \caption[Equivalent radiator and bremsstrahlung shape]{Left: equivalent radiator $t_r$ of Eq.~(\ref{eq:tr}) with $b=4/3$. Right: the
+  bremsstrahlung shape $\phi(v)=1-v+\tfrac34v^2$ used by the kernels. It equals Mo--Tsai's $[x+\tfrac34(1-x)^2]$ with
+  $x=1-v$.}
+  \label{fig:kernel}
+\end{figure}
+
+\section{Mo and Tsai: the radiated inelastic cross section}
+
+Mo and Tsai give the radiated cross section of a continuum ([MT] Eq.~(IV.1), p.~213) as the
+non-radiative cross section times $\exp(\delta_t+\delta_r)$, plus two \emph{strip} integrals:
+\begin{equation}
+\begin{split}
+\sigma_{t+r}(\Es,\Ep) ={}& \sigma(\Es,\Ep)\,e^{\delta_t+\delta_r}\\
+ &+ \left(\frac{\Delta}{\Ep}\right)^{f_p/2}\!\int_{E_{s,\min}}^{\Es-\Delta}\!\frac{d\Es'}{\Es-\Es'}
+   \Bigl\{t_s+\bigl(b_wt_{iw}+\tfrac12bT\bigr)\bigl[x_s+\tfrac34(1-x_s)^2\bigr]\Bigr\}\\
+ &\hspace{6em}\times\Bigl(\ln\tfrac1{x_s}\Bigr)^{f_s}\sigma(\Es',\Ep)\\
+ &+ \left(\frac{\Delta}{\Es}\right)^{f_s/2}\!\int_{\Ep+\Delta}^{E_{p,\max}}\!\frac{d\Ep'}{\Ep'-\Ep}
+   \Bigl\{t_p+\bigl(b_wt_{fw}+\tfrac12bT\bigr)\bigl[x_p+\tfrac34(1-x_p)^2\bigr]\Bigr\}\\
+ &\hspace{6em}\times\Bigl(\ln\tfrac1{x_p}\Bigr)^{f_p}\sigma(\Es,\Ep'),
+\end{split}
+\label{eq:mt}
+\end{equation}
+with $x_s=\Es'/\Es$, $x_p=\Ep/\Ep'$ and the definitions on p.~214 of [MT]. In words:
+\begin{itemize}
+  \item $\sigma\,e^{\delta_t+\delta_r}$: no photon above $\Delta$ was emitted. $\delta_r$ (internal) and $\delta_t$
+    (external) are negative, so this is a reduction. The exponential sums the emission of any number of soft photons.
+  \item First integral: a photon of energy $\Es-\Es'>\Delta$ was emitted \emph{before} the scattering, which then
+    happened at $\Es'$. The curly bracket is the photon spectrum: $t_s$ internal, $b_wt_{iw}+\frac12bT$ external from the
+    window and half the target. The factor $(\ln1/x_s)^{f_s}$ and the prefactor $(\Delta/\Ep)^{f_p/2}$ account for further
+    soft photons on the same and on the other side.
+  \item Second integral: the same, for a photon of energy $\Ep'-\Ep>\Delta$ emitted \emph{after} the scattering.
+  \item Lower limit $E_{s,\min}$ and upper limit $E_{p,\max}$: kinematic thresholds below or above which the cross
+    section is zero. For a proton target Mo and Tsai put them at pion threshold, because they treat the elastic peak
+    separately. The code puts them at the elastic line of the nucleus (\S\ref{sec:stein}).
+\end{itemize}
+This form is the \textbf{strip (or energy-peaking) approximation}: the photon is assumed to go exactly along the
+incoming electron (first strip) or the outgoing one (second strip), and the region where \emph{both} electrons radiate
+hard photons is neglected. Mo and Tsai estimate the neglected part to be of order $[\frac12bT\ln(E/\Delta)]^2$
+([MT] A.21--A.22).
+
+Two points from p.~214 are used below:
+\begin{itemize}
+  \item the Spence terms of $\delta_r$, $-\Phi(-(\Es-\Ep)/\Ep)-\Phi((\Es-\Ep)/\Es)$, are \emph{exactly}
+    $\tfrac12\ln^2(\Es/\Ep)$ (dilogarithm identity, checked numerically at two kinematics) \tagE. So $\delta_r$ has
+    \emph{no} angle-dependent Spence term;
+  \item the unfolding (IV.2) is Eq.~(\ref{eq:mt}) solved for $\sigma(\Es,\Ep)$. The tails are computed from a
+    model of $\sigma$, and the procedure is iterated ([MT] \S IV.B, pp.~214--217).
+\end{itemize}
+On pp.~216--217 Mo and Tsai recommend interpolating the model \emph{along lines of constant missing mass}.
+The code does not do that (\S\ref{sec:model}).
+
+\section{What the code implements: Stein Eq.~(A82)}
+\label{sec:stein}
+
+Slifer replaced Whitney's Miller-type kernels with Stein's Eq.~(A82)~\cite{Stein}. The code
+(\U{494--537}, \code{FES} \U{1114--1192}, \code{FEP} \U{1202--1285}) implements:
+\begin{equation}
+\boxed{\;\sR(\Es,\Ep)=\underbrace{\mathrm{CFACT}(\Es,\Ep)\cdot\sB(\Es,\Ep)}_{\text{soft + virtual}}
+ \;+\;\code{BBB}\;+\;\code{CCC}\;}
+\label{eq:stein}
+\end{equation}
+\begin{equation}
+\code{BBB}=\int_{E_{s,\min}(\Ep)}^{\Es-R\Delta}\!d\Es'\,K_s(\Es')\,\tilde\sigma(\Es',\Ep),\qquad
+\code{CCC}=\int_{\Ep+\Delta}^{E_{p,\max}(\Es)}\!d\Ep'\,K_p(\Ep')\,\tilde\sigma(\Es,\Ep'),
+\label{eq:tails}
+\end{equation}
+\begin{align}
+\mathrm{CFACT} &= \Fbar(Q^2)\left(\frac{R\Delta}{\Es}\right)^{b t_b'}\left(\frac{\Delta}{\Ep}\right)^{b t_a'}
+ \left[1-\frac{\xi/\Delta}{1-b(t_b'+t_a')}\right], \label{eq:cfact}\\
+K_s(\Es') &= \left[\frac{b\,t_b'}{\Es-\Es'}\,\phi\!\left(\frac{\Es-\Es'}{\Es}\right)+\frac{\xi}{2(\Es-\Es')^2}\right]
+ \left(\frac{\Es-\Es'}{\Ep R}\right)^{b t_a'}\left(\frac{\Es-\Es'}{\Es}\right)^{b t_b'}, \label{eq:ks}\\
+K_p(\Ep') &= \left[\frac{b\,t_a'}{\Ep'-\Ep}\,\phi\!\left(\frac{\Ep'-\Ep}{\Ep'}\right)+\frac{\xi}{2(\Ep'-\Ep)^2}\right]
+ \left(\frac{\Ep'-\Ep}{\Ep'}\right)^{b t_a'}\left(\frac{(\Ep'-\Ep)R}{\Es}\right)^{b t_b'}, \label{eq:kp}
+\end{align}
+The names \code{CFACT}, \code{BBB} and \code{CCC} are those of the original Fortran. In radcor++ and its outputs the three terms
+are called \code{soft\_factor} (\code{soft} in the text table), \code{tail\_es} and \code{tail\_ep}, and the integrands
+$K_s\tilde\sigma$, $K_p\tilde\sigma$ are \code{integrandEs} and \code{integrandEp} (Fortran \code{FES}, \code{FEP});
+Appendix~\ref{app:names} lists all equivalences. Here
+$\tilde\sigma=\Fbar\,\sB$ ([St] A83), $t_b'=t_b+t_r$, $t_a'=t_a+t_r$, $\phi(v)=1-v+\frac34v^2$ and
+\begin{gather}
+\Fbar = 1+0.5772\,b(t_b+t_a)+\frac{2\alpha}{\pi}\left[\frac{13}{12}\left(\ln\frac{Q^2}{m_e^2}-1\right)-\frac{17}{36}\right]
+ -\frac{\alpha}{2\pi}\ln^2\frac{\Es}{\Ep}+\frac{\alpha}{\pi}\left[\frac{\pi^2}{6}-\Phi\!\left(\cos^2\tfrac\theta2\right)\right],
+ \label{eq:fbar}\\
+R=\frac{M_T+2\Es\sin^2\frac\theta2}{M_T-2\Ep\sin^2\frac\theta2},\qquad
+\xi=\frac{\pi m_e}{2\alpha}\,\frac{t_a+t_b}{(Z+\eta)\ln(183Z^{-1/3})}. \label{eq:R}
+\end{gather}
+\paragraph{Reading the formula term by term.}
+\begin{itemize}
+  \item $\Fbar$: the vertex and vacuum-polarisation correction, plus finite pieces of the soft-photon calculation. It is
+    $\Delta$-independent and larger than 1: 1.09 at 862~MeV, 1.13 at 3382~MeV for E94-010 (computed from Eq.~(\ref{eq:fbar})). $\tilde\sigma=\Fbar\sB$ is the Born
+    cross section ``dressed'' with these loops.
+  \item $(R\Delta/\Es)^{bt_b'}(\Delta/\Ep)^{bt_a'}$: the probability that neither electron emitted a photon above
+    $\Delta$ (before and after the vertex respectively). This is the dominant suppression: with
+    $\Delta=10$~MeV and $bt'\approx0.04$--$0.13$ it is about 0.4--0.7.
+  \item $[1-\xi/\Delta/(\ldots)]$: the probability of not losing more than $\Delta$ by ionisation. With $\xi/\Delta=0.03$--$0.05$
+    it is a 3--5\% reduction for E94-010.
+  \item $K_s$, $K_p$: the probability per MeV of losing energy $\omega$ before (after) the vertex. The bracket has the
+    bremsstrahlung part, Eq.~(\ref{eq:brems}), and the ionisation tail $\xi/2\omega^2$. The two power factors are the
+    probability that the \emph{other} side, and further soft photons on the same side, add no more than $\omega$.
+  \item $R$: the factor converting an energy loss before the vertex into the equivalent shift of $E'$. On the elastic line
+    $R=(\Es/\Ep)^2=1/(dE_p/dE_s)$ exactly (checked numerically). A photon of energy $R\Delta$ emitted before the vertex
+    moves the scattered electron by $\Delta$. That is why the \code{BBB} integral stops at $\Es-R\Delta$: both soft regions
+    then correspond to the same resolution $\Delta$ in $E'$.
+\end{itemize}
+
+Equation~(\ref{eq:fbar}) is Stein's A44 \tagE. The code's version differs in the last term (bug B-1,
+\S\ref{sec:B1}). The limits come from elastic kinematics on $M_T=A\times931.494$~MeV.
+No final state is lighter than the target nucleus itself, so at fixed $\Ep$ the beam energy cannot be lower than the
+value that makes the scattering elastic, and at fixed $\Es$ the scattered energy cannot be higher than the elastic one:
+$E_{s,\min}(\Ep)=\Ep/(1-2\Ep\sin^2\frac\theta2/M_T)$ and $E_{p,\max}(\Es)=\Es/(1+2\Es\sin^2\frac\theta2/M_T)$.
+
+\paragraph{Correspondence with Mo--Tsai.} \tagE\ The $\Delta$-independent part of $\Fbar$,
+$\frac{2\alpha}{\pi}[\frac{13}{12}\ln\frac{Q^2}{m^2}-\frac{14}{9}]$, is the constant part of [MT]'s $\delta_r$.
+The $-\frac{\alpha}{2\pi}\ln^2(\Es/\Ep)$ term is [MT]'s pair of Spence terms. $0.5772\,bT$ replaces
+$1/\Gamma(1+bT)$. The power factors $(\Delta/E)^{bt'}$ are the exponentiated soft-photon parts of $\delta_t+\delta_r$.
+Mo--Tsai's $\{t_s+\ldots\}(\ln1/x_s)^{f_s}$ becomes $b\,t'\phi(v)$ times first-order powers.
+The $+\frac{\alpha}{\pi}[\pi^2/6-\Phi(\cos^2\frac\theta2)]$ term has \emph{no} counterpart in [MT] (IV.1) or (B.7).
+It comes from Stein.
+
+\paragraph{Integration domain.} Figure~\ref{fig:kinematics} shows the domain in the $(\Es',\Ep')$ plane. For one
+measured point, \code{BBB} integrates along a horizontal strip (fixed $\Ep$) from the elastic line to $\Es-R\Delta$.
+\code{CCC} integrates along a vertical strip (fixed $\Es$) from $\Ep+\Delta$ up to the elastic line. Neither strip
+lies on a measured spectrum, except where it crosses one. Everything in between must come from the model.
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\linewidth]{figures/kinematics.pdf}
+  \caption[Integration strips in the $(E_s',E_p')$ plane]{The $(E_s',E_p')$ plane for E94-010. The thick bars are the measured spectra
+  ($E_s$ fixed, $E_p$ varying). For the point marked by the dot ($E_s=\numstripEs$, $E_p=\numstripEp$~MeV,
+  $R=\numstripR$) the code integrates the \code{BBB} strip (horizontal) and the \code{CCC} strip (vertical).
+  Between spectra the model is interpolated at fixed $\nu/E_s$ (dotted line), not at fixed missing mass as [MT] recommend.}
+  \label{fig:kinematics}
+\end{figure}
+
+\section{Stein versus Miller: why Slifer changed the kernel}
+
+Whitney's code follows Miller~\cite{Miller}, App.~A.V, Eq.~(5). That formula has separate before/after exponents
+$(\Delta E/E)^{t/2+bt_b}(\Delta E'/E')^{t/2+bt_a}$ and $1/\Gamma(1+bt_b+bt_a)$; the kernel is
+$v_{a,b}=\frac t2[x-0.2(1-x)+0.7(1-x)^2]$ (Eq.~7), $t=\frac{2\alpha}{\pi}(\ln q^2/m^2-1)$ (Eq.~8), and the cut-off is
+$k_1=\min(E/3,\omega)$ (Eq.~9). Whitney's code \emph{symmetrises} the exponents to
+$(\sqrt{\eta\eta'}\Delta/\sqrt{EE'})^{t+bt_b+bt_a}$. That is exact only for $t_b=t_a$ \tagE. E94-010 has
+$t_a\approx5$--$10\,t_b$, so Slifer's criticism (note~\cite{Slifer}, p.~5) is correct. His note shows Miller and Stein
+differing by 15--35\% at $\nu\gtrsim\Es/3$.
+
+\section{What is not in the code}
+\label{sec:fortran-not}
+\begin{itemize}
+  \item \textbf{No elastic or quasi-elastic radiative tail is subtracted.} \code{TAILPL}/\code{TTERP} exist but are never
+    called in W, U or P \tagE. Below the first measured $\nu$ of each spectrum the model is zero. Miller and Mo--Tsai
+    subtract $\sigma_{\text{el,rad}}$ explicitly ([Mi] Eq.~5; [MT] B.5). It is not known whether the E94-010 input was
+    tail-subtracted beforehand \tagU.
+  \item No Coulomb correction, no two-photon exchange, no polarized internal RC (the polarized code applies the
+    unpolarized kernels to $\Delta\sigma$, Chapter~\ref{ch:polarized}).
+  \item No material-dependent $b$ or $\xi$ for windows: the target $Z$ is used for the whole radiator.
+\end{itemize}

@@ -1,0 +1,180 @@
+\chapter{The unfolding algorithm}
+\label{ch:algorithm}
+
+\section{Fixed-point iteration}
+
+Equation~(\ref{eq:stein}) is linear in $\sB$. Solving it for the Born cross section at the measured point gives the
+update the code performs (\U{552}):
+\begin{equation}
+  \sB^{(n+1)}(\Es,\Ep)=\frac{\sigma_{\text{meas}}(\Es,\Ep)-\code{BBB}[\sB^{(n)}]-\code{CCC}[\sB^{(n)}]}{\mathrm{CFACT}(\Es,\Ep)} .
+  \label{eq:update}
+\end{equation}
+In words: the measured cross section is the Born one times CFACT, plus the two tails. If the tails were known, the
+Born cross section would follow by subtracting them and dividing by CFACT. The tails, however, are integrals over the
+Born cross section at \emph{other} kinematics, which is what we are trying to find. The way out is iteration:
+\begin{enumerate}
+  \item start with the crudest guess, $\sB^{(0)}=\sigma_{\text{meas}}$ (``no correction'');
+  \item compute the tails from this guess and apply Eq.~(\ref{eq:update}) to every point: this is pass 1;
+  \item recompute the tails from the improved spectra and correct again; repeat \code{NITT} times.
+\end{enumerate}
+The tails are a correction of typically 20--60\% of the measured value (Fig.~\ref{fig:decomposition}), and an error in
+the model enters them only partially. Each pass therefore reduces the error by a large factor, and the sequence
+converges quickly. Figure~\ref{fig:flow} shows the order of operations, which matters:
+\begin{itemize}
+  \item spectra are processed from the lowest to the highest beam energy, and points by increasing $\nu$;
+  \item the update is done \textbf{in place}: the corrected value overwrites the model immediately. Later points and
+    later spectra in the same pass already use it. This is the ``Gauss--Seidel'' way of iterating, as opposed to
+    ``Jacobi'', which would keep the old values until the end of the pass. It converges faster.
+\end{itemize}
+The tails of a point need only lower incident energies and higher scattered energies, i.e.\ points that the loop has
+already visited. If the model used only those, one pass would be exact. That is what is seen for the lowest
+spectrum (862~MeV, 1~MeV point spacing; Fig.~\ref{fig:numerics}) \tagE.
+
+The other spectra need several passes. The likely reason \tagP: the model value at $\Es'$ just below $\Es-R\Delta$ is
+interpolated from the current spectrum at a $\nu/E$ only about $(\Ep/\Es)R\Delta$ (a few MeV) below the current point.
+With point spacings of 10--50~MeV, \code{TERP}'s 3-point parabola then also uses the current point and the next
+one, which are not yet updated.
+Measured: the iteration converges to $\le\numitthree\%$ after 3 passes and $\le\numitfive\%$ after 5, and the default
+\code{NITT}${}=10$ is more than enough \tagE.
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[node distance=5mm and 8mm, font=\small,
+  box/.style={draw=accent, fill=notebg, rounded corners=2pt, align=center, minimum height=8mm, inner sep=4pt, text width=46mm},
+  dec/.style={draw=ink2, fill=white, rounded corners=2pt, align=center, inner sep=3pt, text width=40mm},
+  arr/.style={-{Stealth[length=2mm]}, ink2, thick}]
+  \node[box] (read) {read \code{ele-input}; $\sigma_{\rm meas}/\sigma_{\rm Mott}\to$ \code{AR}, \code{AT}$\,=\,$\code{AR}};
+  \node[box, below=of read] (loop) {for pass $n=1\ldots$\code{NITT}\\ for spectrum $I=1\ldots$\code{NE} (increasing $E_s$)\\ for point $J$ (increasing $\nu$)};
+  \node[box, below=of loop] (bbb) {\code{BBB} $=\int$ \code{FES} $d E_s'$ (Simpson)};
+  \node[box, below=of bbb] (ccc) {\code{CCC} $=\int$ \code{FEP} $d E_p'$ (Simpson)};
+  \node[box, below=of ccc] (cf) {\code{CFACT} (Eq.~\ref{eq:cfact})};
+  \node[box, below=of cf, fill=warnbg, draw=warnfr] (upd) {\code{AT(I,J)} $\leftarrow$ (\code{AR} $-$ (\code{BBB}+\code{CCC})/$\sigma_{\rm Mott}$)/\code{CFACT}\\ \emph{in place}};
+  \node[box, below=of upd] (out) {output: spline back to nominal $\nu$, finite acceptance, write};
+  \node[dec, right=12mm of bbb, yshift=-6mm] (model) {model $\sigma(E_s',E_p')$:\\\code{FTCS} $\to$ \code{TERP}\\ reads current \code{AT}};
+  \foreach \a/\b in {read/loop, loop/bbb, bbb/ccc, ccc/cf, cf/upd} \draw[arr] (\a) -- (\b);
+  \draw[arr] (upd.west) -- ++(-8mm,0) |- (loop.west) node[pos=0.25, left, align=right, font=\footnotesize, text=ink2] {next $J$, $I$, $n$};
+  \draw[arr] (upd) -- (out);
+  \draw[arr, dashed] (model.west) -- (bbb.east);
+  \draw[arr, dashed] (model.west) -- (ccc.east);
+  \draw[arr, dashed] (upd.east) -| node[pos=0.75, right, font=\footnotesize, text=ink2] {updates} (model.south);
+\end{tikzpicture}
+\caption[Flow of the main program]{Flow of the main program (\U{394--606}). The model used by the tail integrals reads the Born array
+\code{AT}, which is overwritten as the loop advances.}
+\label{fig:flow}
+\end{figure}
+
+\section{Worked example: one point}
+
+The \code{--details} output (Chapter~\ref{ch:cpp}) gives every term of Eq.~(\ref{eq:update}). For
+the 3382~MeV spectrum, point 40 (clean E94-010 settings, \S\ref{sec:parity}):
+\begin{plaintext}
+#spec  pt      nu        xs_in      tail_Es      tail_Ep       soft      xs_born
+    4  40  1036.200  9.46311e+02  1.97220e+02  3.54686e+02  0.404197  9.75773e+02
+\end{plaintext}
+(\code{tail\_Es} = \code{BBB}, \code{tail\_Ep} = \code{CCC}, \code{soft} = \code{CFACT}):
+\[
+\sB=\frac{946.311-197.220-354.686}{0.404197}=\frac{394.405}{0.404197}=975.77,\qquad
+\frac{\sigma_{\text{meas}}}{\sB}=0.970 .
+\]
+Only $42\%$ of the measured cross section at this point comes from the soft/virtual term. The remaining $58\%$ is
+tail: $21\%$ from radiation before the vertex and $37\%$ from radiation after it. CFACT is well below one
+(median \numcfactmed\ in this spectrum) because $\Delta=10$~MeV is small compared with $\Es$ and $\Ep$:
+$(\Delta/E)^{bt'}$ is far from unity. Figure~\ref{fig:decomposition} shows the same decomposition along two spectra.
+The individual terms depend strongly on $\Delta$. Only the sum is physical (\S\ref{sec:cute}).
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\linewidth]{figures/decomposition.pdf}
+  \caption[Decomposition of the radiated cross section]{Decomposition of the radiated cross section, Eq.~(\ref{eq:stein}), as fractions of the measured one,
+  for the 862 and 3382~MeV spectra (\code{legacy=0}, $\Delta=10$~MeV). At the first points of each spectrum both tails
+  vanish because the model is zero below the first measured $\nu$ (\S\ref{sec:edge}).}
+  \label{fig:decomposition}
+\end{figure}
+
+\section{The model between measured spectra}
+\label{sec:model}
+
+The integrands need $\sB(\Es',\Ep)$ and $\sB(\Es,\Ep')$ off the measured lines. \code{FTCS(E0,EB)} (\U{969--1022})
+returns:
+\begin{itemize}
+  \item 0 above the elastic limit ($E_b>E_{p,\max}(E_0)$);
+  \item for $E_0\le\Es^{(1)}$ (below the lowest beam energy): spectrum 1 at the same $\nu/E$, times
+    $\sigma_{\text{Mott}}(E_0)$. This is the ``scaling'' extrapolation;
+  \item otherwise: linear interpolation in $E_0$ between the two neighbouring spectra, at \textbf{fixed $\nu/E$}, times
+    $\sigma_{\text{Mott}}(E_0)$;
+  \item above the highest beam energy: \code{STOP 'ES(NE) IS LESS THAN EO'}.
+\end{itemize}
+Within one spectrum, \code{TERP(I,WEXC)} (\U{823--890}) interpolates \code{AT} in $x=\nu/E$:
+\begin{itemize}
+  \item 3-point parabola for $J>2$;
+  \item linear for the first two intervals, with $10^{-5}$ added to the denominator;
+  \item a \textbf{constant} above the last point;
+  \item \textbf{zero} below the first point.
+\end{itemize}
+The $10^{-5}$ offset is 0.1\% (5058~MeV, $\delta x=0.0099$) to 0.9\% (862~MeV, $\delta x=0.00116$) of the point spacing, so the model is biased by up to that amount on the first
+two intervals. Chapter~\ref{ch:validation} measures it directly.
+
+\paragraph{Why divide by the Mott cross section.} $\sigma_{\text{Mott}}=$\code{FMOTT}$/E^2$ (\U{271--272}) is the
+cross section for scattering off a point charge, without recoil. It carries most of the steep energy dependence
+($\propto1/E^2$ at fixed angle). The code stores and interpolates $\sigma/\sigma_{\text{Mott}}$, which varies slowly, and
+multiplies by $\sigma_{\text{Mott}}(E_0)$ at the end. Interpolating this ratio at fixed $x=\nu/E$ assumes that the
+structure of the spectrum moves proportionally to $E$. That is roughly true for deep-inelastic scaling but not for
+resonances, which sit at fixed $W$, i.e.\ at fixed missing mass, not at fixed $\nu/E$. This is why Mo and Tsai
+recommend interpolating along lines of constant missing mass (Ph-3).
+
+\paragraph{Why it matters.} Each tail integral samples the model at 80 to a few thousand values of $\Es'$ or $\Ep'$. Most of
+them lie between measured spectra (Fig.~\ref{fig:kinematics}). The quality of the interpolation therefore enters the
+correction directly. For E94-010 the beam energies are 0.8--0.9~GeV apart, and the model between them is a straight
+line in $E$ at fixed $\nu/E$.
+
+\begin{warnbox}[Coverage decides the answer]
+Wherever a strip leaves the region spanned by the measured spectra, the tails are computed from
+extrapolations: scaling below the lowest $E_s$, a constant above the last $\nu$, zero below the first $\nu$. Miller
+already warned that ``the final answer can be quite sensitive to the method of interpolation-extrapolation used''
+([Mi] p.~126).
+\end{warnbox}
+
+\section{The low-\texorpdfstring{$\nu$}{nu} edge}
+\label{sec:edge}
+Because the model is zero below the first point of each spectrum, at the first few points both strips cover
+almost no non-zero model. There \code{BBB}${}\approx$\code{CCC}${}\approx0$, and the result is just
+$\sigma_{\text{meas}}/\text{CFACT}$, which depends on $\Delta$ (Fig.~\ref{fig:cute}). This is the main reason the first
+$\sim\Delta/\delta\nu$ points of each spectrum are not reliable. It is \emph{not} a bug in the Fortran sense: the
+code does what it was written to do. But the result is wrong wherever the true cross section below the first
+point is not negligible, e.g.\ under a quasi-elastic or elastic peak that was not measured.
+
+\section{Collisional-loss shift}
+\label{sec:closs}
+Before reaching the vertex, the beam electron loses a few MeV by ionisation in the target windows and gas. After the
+scattering it loses some more on the way out. The spectrometer therefore measures at nominal $(E_0,E')$, but the
+scattering happened at $\Es=E_0-\Delta_S$ with $\Ep=E'+\Delta_P$. The true energy transfer is
+$\nu=\nu_0-\Delta_S-\Delta_P$, about 3--4~MeV less than the nominal one for E94-010. On a steep slope (the rising edge
+of the quasi-elastic peak) this shift matters.
+
+With \code{COLLISIONAL\_LOSS}${}=$\code{.TRUE.} (\U{155}), each spectrum is unfolded at these shifted kinematics. The most
+probable losses $\Delta_S$, $\Delta_P$ (\code{DELTAS}, \code{DELTAP}, \U{125--126}) are hard-coded for the six E94-010
+spectra, so for any other experiment they must be changed or the shift switched off. In the output stage the Born
+result is interpolated back to the nominal $\nu_0$ with a cubic spline, so that the output grid is the input grid.
+That spline has bug B-3 (\S\ref{sec:B3}). Section~\ref{sec:pairing} explains what this does to the output columns.
+
+\section{Results on the reference input}
+
+Figures~\ref{fig:born} and \ref{fig:rcfactor} show the unfolded Born cross section and the ratio
+$\sigma_{\text{meas}}/\sB$ for all six spectra. The ratio goes below one near the quasi-elastic and $\Delta$ peaks,
+where the Born cross section is depleted by radiation. It goes above one in the dip and at high $\nu$, which are filled
+by the tails of the peaks. At the high-$\nu$ end of the high-energy spectra the ratio reaches 1.5--1.9: there the radiated
+cross section is dominated by tails computed from the model, i.e.\ from extrapolations (\S\ref{sec:model}).
+The point-to-point noise of the Born result is larger than that of the input. Unfolding amplifies fluctuations,
+because the noise of the tails is subtracted from a smaller soft term.
+
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=0.93\linewidth]{figures/born.pdf}
+  \caption[Measured and unfolded cross sections]{Measured (grey) and unfolded Born (colour) cross sections for the six spectra
+  (\code{legacy=0}, double precision, true kinematics).}
+  \label{fig:born}
+  \vspace{1em}
+  \includegraphics[width=0.93\linewidth]{figures/rcfactor.pdf}
+  \caption[Radiative-correction factor]{Radiative-correction factor $\sigma_{\text{meas}}/\sB$ at the same kinematics.}
+  \label{fig:rcfactor}
+\end{figure}

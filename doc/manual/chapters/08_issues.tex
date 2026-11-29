@@ -1,0 +1,138 @@
+\chapter{Known limitations and defects}
+\label{ch:issues}
+
+Two kinds of problem are listed here:
+\begin{itemize}
+  \item \textbf{defects of the original Fortran} (B-$n$): the code does not do what it says or what its source paper
+    says. radcor++ fixes them by default; \code{--fortran} reproduces them, and each has its own switch;
+  \item \textbf{physics limitations} (Ph-$n$): the method itself, in radcor++ as in the original; the question is
+    whether the approximation is adequate.
+\end{itemize}
+The size of each defect is measured by switching it off on top of the original (\code{--fortran}) on the E94-010 input,
+in double precision
+(Fig.~\ref{fig:switches}, Table~\ref{tab:switchsize}).
+
+\section{Defects of the original Fortran}
+
+\subsection{B-1: wrong Spence-function argument}
+\label{sec:B1}
+Stein A44 (and Slifer's own note, Eq.~17) has $\frac\alpha\pi[\frac{\pi^2}{6}-\Phi(\cos^2\frac\theta2)]$. The code
+computes (\U{383--389})
+\[
+\code{SPENCE}=\frac{\pi^2}{6}-\ln x\ln(1-x)-\sum_{n=1}^{50}\frac{x^n}{n^2},\qquad x=\cos^2\tfrac\theta2 .
+\]
+By Euler's reflection formula this is $\mathrm{Li}_2(\sin^2\frac\theta2)$ plus the truncation error of the 50-term
+series, not $\Phi(\cos^2\frac\theta2)$ \tagE. At $15.5^\circ$ the code's term is $+0.00377$, against $+0.00021$ for
+Stein's, so $\Fbar$ is 0.36\% too large. It enters CFACT and both kernels, and the legacy Born result is
+\textbf{0.32\% too low}, almost uniformly (Fig.~\ref{fig:switches}). Switch: \code{spence\_legacy} (off by default; on with \code{--fortran}).
+
+\subsection{B-2: Simpson step overwritten}
+\label{sec:B2}
+The tail integrals are computed with Simpson's rule: the integrand is evaluated on a grid and the integral is a
+weighted sum. The grid has at least \code{NUM}${}=80$ intervals and no interval wider than \code{DEL}${}=1$~MeV
+(\U{165--166}). \code{DEL = CUTE} (\U{494}) then reuses the name \code{DEL} for $\Delta$, overwriting the step size. Only the
+very first point is integrated with 1~MeV steps; all later points use 10~MeV. The effect is up to 2\% at high $\nu$, where
+the integrands are large and structured. Switch: \code{del\_overwrite} (off by default; on with \code{--fortran}).
+
+\subsection{B-3: spline recursion}
+\label{sec:B3}
+After the collisional-loss shift, the Born result sits on a grid shifted by 3--4~MeV from the input grid. A cubic spline
+(a smooth curve through all the points) is used to read it back at the input $\nu$ values. The spline is
+the Numerical Recipes one~\cite{NR}, but with a typo in the recursion that computes its second derivatives:
+\code{P = SIG*Y2(I-2) + 2} (\U{1491}), where Numerical Recipes has \code{Y2(I-1)}. At \code{I=2} this reads
+\code{Y2(0)}, out of bounds. In the gfortran build that memory holds 0.0 (\code{spline\_y2zero} reproduces other values).
+The spline still passes through the nodes, but it is wrong between them, which is exactly where the collisional-loss
+back-shift evaluates it. Effect $\le0.45\%$, on the first points. The end conditions are clamped to zero slope, not
+natural. Switch: \code{spline\_bug} (off by default; on with \code{--fortran}).
+
+\subsection{B-4: RADIATE overwrites its own input}
+\S\ref{sec:radiate}; up to \numbfourmax\% on the folded cross section (Fig.~\ref{fig:radbug}). Switch:
+\code{radiate\_overwrite} (off by default; on with \code{--fortran}).
+
+\subsection{B-5 to B-8: undefined behaviour}
+``Undefined behaviour'' means that the result depends on what happens to be in memory, which can change with compiler,
+flags or machine. On the shipped inputs B-5, B-7 and B-8 do not change the results: B-5 copies values that are never used; with B-7 the run
+still reproduces \code{ds.rc3.safe}; B-8 triggers only on a zero cross section, and the E94-010 input has none. B-6 is a
+plain numerical error.
+\begin{description}[leftmargin=1.5em]
+  \item[B-5] \code{INTERP} is passed the uninitialised scalar \code{DUMMY} as an error array and copies it (\U{707},
+    \U{1593--1597}). The values are not used. No numerical effect, but the behaviour is undefined.
+  \item[B-6] Finite-acceptance extrapolation: \code{XSfc} at 5058~MeV is wrong by factors up to \numaccmax\ outside the
+    table range (\S\ref{sec:finiteacc}).
+  \item[B-7] Polarized code: \code{JSTRT} and \code{NDAT} are never initialised (\Pl{358}, \Pl{282}).
+  \item[B-8] Division by zero in the error columns if an input point is zero (\U{592}, \U{603}). Negative Born values
+    are not clipped and propagate through the model.
+\end{description}
+
+\subsection{B-9: thicknesses set after the integrals}
+$t_b$ and $t_a$ are passed to the integrand functions \code{FES}/\code{FEP} through shared memory (\code{COMMON}), not as
+arguments, and the main loop sets them
+\emph{after} computing the integrals of the current point (\U{497--503}). The first point of each spectrum is therefore
+integrated with the previous spectrum's thicknesses, and the very first point of the run with $t_b=t_a=0$. The effect is
+$\le0.36\%$ (first point of the 3382 and 4239~MeV spectra, where the thicknesses change). Switch: \code{tbta\_lag} (off by default; on with \code{--fortran}).
+
+\subsection{B-10: statistical error of the unfolded points too small}
+\label{sec:B10}
+The error columns scale the input error by
+\code{XSf}/\code{XSi} (\U{592}; radcor++ \code{src/Run.cpp}), keeping its relative size. Unfolding subtracts the tails from
+the measured point, so the true error is $\delta\sigma_{\text{meas}}/\mathrm{CFACT}$, larger by $\sR/(C\sB)$: up to a
+factor 5 at high $\nu$ in the example of Chapter~\ref{ch:recipe}, where the reported 1\% corresponds to an observed
+scatter of 2.7\% (median) \tagE. Not yet switchable; use Eq.~(\ref{eq:stat-unfold}).
+
+\subsection{TERP offset}
+The $10^{-5}$ added to the denominator of the linear branch of \code{TERP} biases the model on the first two intervals
+of each spectrum by 0.1--0.9\% (\S\ref{sec:closure}). It is not yet switchable.
+
+\section{Choices that change the result}
+\label{sec:b}
+
+\paragraph{$b=4/3$ instead of Eq.~(\ref{eq:b}).} The code comments cite Stein A45, but Stein's value is
+$b\approx1.357$. Since $b\,t_r$ does not depend on $b$, only the external part changes. Effect: $-0.19\%$ on average,
+up to 1.8\% (\code{b=1.357}).
+
+\paragraph{\code{EJSZ} cap.} Whitney limited the upper $\Ep'$ bound to $\Es/\eta_s-3$~MeV. Slifer commented this out,
+while noting that it is needed to reproduce the official file. Effect up to 1\% (\code{ejsz\_cap=1}).
+
+\begin{table}[htb]
+\centering\small
+\caption{Change of \code{XSf} when one defect of the original is switched off on top of \code{--fortran} (double
+precision, all 1024 output rows).}
+\label{tab:switchsize}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Switch & mean change [\%] & max $|$change$|$ [\%] \\
+\midrule
+\csname @@input\endcsname figures/switch_table.tex
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=\linewidth]{figures/switches.pdf}
+  \caption[Effect of each defect of the original]{Change of \code{XSf} [\%] when one defect of the original is
+  switched off (or, for \code{ejsz\_cap} and $b$, changed), relative to \code{--fortran} in double precision. Rows: switches; columns: beam
+  energies. The vertical scale is shared along each row, so the rows can be compared across energies.}
+  \label{fig:switches}
+\end{figure}
+
+\section{Physics limitations}
+
+\begin{description}[leftmargin=3.2em,labelwidth=2.8em,font=\normalfont\bfseries]
+  \item[Ph-1] \textbf{No elastic/quasi-elastic radiative tail.} Not subtracted from the data, not included in the model.
+  For E94-010 the first data point lies 6--273~MeV above the $^3$He elastic peak. Unless the input was tail-subtracted
+  beforehand (unknown), this tail is missing.
+  \item[Ph-2] \textbf{Hard model edge} at the first point of each spectrum: the tails below are missing, and the result there is
+  $\Delta$-dependent by up to 20\% (\S\ref{sec:cute}).
+  \item[Ph-3] \textbf{Interpolation at fixed $\nu/E$}, not at fixed missing mass as [MT] recommend. Scaling extrapolation
+  below the lowest $\Es$; constant above the last $\nu$.
+  \item[Ph-4] \textbf{$b$, $\eta$, $\xi$ use the target $Z$} for windows too; $b=4/3$ for all materials.
+  \item[Ph-5] \textbf{$Q^2$ inside the integrals:} $t_r$ and the log term of $\Fbar$ are evaluated at the radiated point, but
+  $\ln^2(\Es/\Ep)$ at the external point. This is internally inconsistent; Stein does not specify.
+  \item[Ph-6] \textbf{Slifer's validation is a same-kernel closure} (\S\ref{sec:closure}). His Fig.~4 shows $-20\%$ at
+  $\nu\approx600$~MeV for 862~MeV, despite the text saying ``within a few percent''.
+  \item[Ph-7] The official 2004 file comes from a different code state (\S\ref{sec:parity}).
+  \item[Ph-8] \textbf{Polarized:} unpolarized kernels on $\Delta\sigma$. The MAID spectra are unfolded as if radiated (Chapter~\ref{ch:polarized}).
+  \item[Ph-9] $M_T=A\times931.494$~MeV${}=2794.5$~MeV for $^3$He, against the true 2808.4~MeV. Affects the elastic limits and $R$ at the
+  0.5\% level of the recoil terms.
+\end{description}

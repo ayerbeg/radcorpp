@@ -1,0 +1,136 @@
+\chapter{Names in the original Fortran and in radcor++}
+\label{app:names}
+
+Most Fortran names (\code{BBB}, \code{CCC}, \code{FES}, \code{TERP}, \ldots) come from the six-character limit of
+Fortran~66/77, not from the physics. The C++ uses names that say what each quantity is. The computation is the same
+(the parity tests of \S\ref{sec:parity} compare the outputs byte for byte).
+
+The Fortran names are used in Chapters~\ref{ch:physics}--\ref{ch:fortran} and~\ref{ch:issues}, where the
+Fortran code is described. The tables below translate them.
+
+\section{Routines}
+
+\begin{table}[htb]
+\centering\small
+\caption{Fortran routines and their C++ counterparts (\code{Engine} is in \code{include/radcor/Engine.h}).}
+\label{tab:names-routines}
+\begin{tabularx}{\linewidth}{@{}lll>{\raggedright\arraybackslash}X@{}}
+\toprule
+Fortran & Lines & C++ & What it computes \\
+\midrule
+main loop & \U{394--606} & \code{Engine::run} & the iterative unfolding \\
+CFACT block & \U{494--537} & \code{Engine::softFactor} & soft+virtual factor, Eq.~(\ref{eq:cfact}) \\
+\code{FES} & \U{1114--1192} & \code{Engine::integrandEs} & $K_s\,\tilde\sigma$, integrand of the $\Es'$ tail, Eq.~(\ref{eq:ks}) \\
+\code{FEP} & \U{1202--1285} & \code{Engine::integrandEp} & $K_p\,\tilde\sigma$, integrand of the $\Ep'$ tail, Eq.~(\ref{eq:kp}) \\
+\code{phi} & \U{1196} & \code{Engine::bremsPhi} & bremsstrahlung shape $\phi(v)=1-v+\frac34v^2$ \\
+(inline) & --- & \code{Engine::recoilR} & Stein's $R$ \\
+(inline) & --- & \code{Engine::ionisationXi} & ionisation parameter $\xi$ \\
+\code{FTCS} & \U{969--1022} & \code{Engine::bornModel} & Born model at any $(\Es',\Ep')$ from all spectra \\
+\code{TERP} & \U{823--890} & \code{Engine::interpSpectrum} & Born model inside one spectrum, at fixed $\nu/\Es$ \\
+\code{SIM} & \U{1074--1101} & \code{Engine::simpson} & composite Simpson rule \\
+\code{SPENCE} (inline) & \U{383--389} & \code{spenceLegacy}, \code{spenceExact} & Spence term of $\Fbar$ (B-1) \\
+\code{SPLINE}, \code{SPLINT} & \U{1474--1543} & \code{splineSecondDerivs}, \code{splineEval} & cubic spline (output stage) \\
+\code{INTERP} & \U{1579--1782} & \code{interpPoly} & S.~Choi's piecewise-polynomial interpolation \\
+\code{GET\_W} & \U{1920} & \code{invariantMassW} & invariant mass $W$ (proton mass) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Quantities}
+
+\begin{table}[htb]
+\centering\small
+\caption{Fortran variables, their C++ names, the symbol used in this manual, and the column or branch where they appear in
+the outputs. Members of \code{Engine} end in an underscore; \code{Spectrum} and \code{PointResult} fields have none.}
+\label{tab:names-vars}
+\begin{tabularx}{\linewidth}{@{}lll>{\raggedright\arraybackslash}X@{}}
+\toprule
+Fortran & C++ & Symbol & Meaning (output column / branch) \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{The three terms of Eq.~(\ref{eq:stein})}} \\
+\code{CFACT} & \code{softFactor}, \code{soft} & $C$ & soft+virtual factor (\code{soft} / \code{soft\_factor}) \\
+\code{BBB} & \code{tailEs} & --- & $\Es'$ tail integral (\code{tail\_Es} / \code{tail\_es}) \\
+\code{CCC} & \code{tailEp} & --- & $\Ep'$ tail integral (\code{tail\_Ep} / \code{tail\_ep}) \\
+\code{CRS} & \code{radModel} & $\sR^{\text{model}}$ & radiated model (\code{rad\_model}) \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Inside the soft factor and the integrands}} \\
+\code{QMS}, \code{QMS1}, \code{QMS2} & \code{q2} & $Q^2$ & four-momentum transfer squared \\
+\code{TR}, \code{tr1}, \code{tr2} & \code{tr} & $t_r$ & equivalent radiator \\
+\code{D2} & \code{fbarM1} & $\Fbar-1$ & \\
+\code{xF} & \code{fbar} & $\Fbar$ & \\
+\code{Tpb}, \code{Tpa} & \code{tbEff}, \code{taEff} & $t_b'$, $t_a'$ & $t_b+t_r$, $t_a+t_r$ \\
+\code{xeta} & \code{eta} & $\eta$ & in $\xi$ \\
+\code{xb} & \code{b} & $b$ & option \code{b} \\
+\code{VAR} & \code{esP}, \code{epP} & $\Es'$, $\Ep'$ & integration variable of \code{FES}, \code{FEP} \\
+\code{FUPPER}, \code{FLOWER} & \code{upper}, \code{lower} & & integration limits \\
+\code{EJSZ} & \code{capEp} & & Whitney's 3~MeV cap (option \code{ejsz\_cap}) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[htb]
+\centering\small
+\caption{Fortran variables, continued.}
+\label{tab:names-vars2}
+\begin{tabularx}{\linewidth}{@{}lll>{\raggedright\arraybackslash}X@{}}
+\toprule
+Fortran & C++ & Symbol & Meaning (output column / branch) \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Kinematics and constants}} \\
+\code{EI}, \code{EF} & \code{es\_}, \code{ep\_} & $\Es$, $\Ep$ & vertex energies of the current point (\code{Es}, \code{Ep}) \\
+\code{ES0} & \code{e0} & $E_0$ & nominal beam energy (\code{E0}) \\
+\code{ES(I)}, \code{EP(I,J)} & \code{Spectrum::es}, \code{ep} & & after the collisional shift \\
+\code{ETA}/\code{ETAS}, \code{ETAP} & \code{etaS}, \code{etaP} & $\eta_s$, $\eta_p$ & recoil factors \\
+\code{FMT} & \code{mTarget\_} & $M_T$ & target mass, $A\times$\code{amass} \\
+\code{TH}, \code{SINSQ} & \code{thetaRad\_}, \code{sin2Half\_} & $\theta$, $\sin^2\frac\theta2$ & \\
+\code{FMOTT} & \code{mottNum\_} & $\sigma_{\text{Mott}}E^2$ & Mott numerator (no recoil) \\
+\code{WMOTT} & \code{Spectrum::mott} & $\sigma_{\text{Mott}}(\Es)$ & \\
+\code{ALPH}, \code{FME} & \code{ALPHA}, \code{ME} & $\alpha$, $m_e$ & \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Spectra and the iteration}} \\
+\code{AR(I,J)} & \code{measRatio} & $\sigma_{\text{meas}}/\sigma_{\text{Mott}}$ & measured, divided by Mott \\
+\code{AT(I,J)} & \code{bornRatio} & $\sB/\sigma_{\text{Mott}}$ & the iterate (Born model) \\
+\code{PA(I,J)}, \code{WEXC} & \code{nuFrac} & $\nu/\Es$ & interpolation variable \\
+\code{ATT} & \code{bornHere} & & model at the point itself \\
+\code{NUMBER} & \code{pass} & $n$ & iteration number \\
+\code{TXC}, \code{TIW}, \code{TFW} & \code{tHalfTarget}, \code{tBefore}, \code{tAfter} & & thicknesses [r.l.] \\
+\code{Tb}, \code{Ta} & \code{tb\_}, \code{ta\_} & $t_b$, $t_a$ & thicknesses in use (Fortran \code{COMMON}) \\
+\code{DELTAS}, \code{DELTAP} & \code{lossS}, \code{lossP} & $\Delta_S$, $\Delta_P$ & collisional losses (options \code{deltas}, \code{deltap}) \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Output stage}} \\
+\code{PX} & \code{nuUsed} & & $\nu$ after the shift \\
+\code{XSI}, \code{XSF} & \code{meas}, \code{born} & & \\
+\code{STATF}, \code{SYSTF} & \code{statBorn}, \code{systBorn} & & errors of the Born value \\
+\code{YYA}, \code{YYB}, \code{YYC} (\U{685--687}) & \code{curvBorn}, \code{curvStat}, \code{curvSyst} & & spline second derivatives \\
+\code{X} & \code{nuOut} & $\nu_0$ & output (nominal) $\nu$ \\
+\code{FIN\_COR} & \code{accFactor} & & finite-acceptance factor (\code{acc} / \code{acc\_factor}) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Options and output columns}
+
+\begin{table}[htb]
+\centering\small
+\caption{Fortran parameters and quantities and the corresponding C++ option keys and output columns. The keys in the
+second column are accepted as aliases.}
+\label{tab:names-out}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Fortran & alias & C++ & where \\
+\midrule
+\code{CUTE} & \code{cute} & \code{delta} & \code{--set} key \\
+\code{NUM} & \code{num} & \code{simpson\_min} & \code{--set} key \\
+\code{DEL} & \code{del} & \code{simpson\_step} & \code{--set} key \\
+\code{BBB} & --- & \code{tail\_Es} / \code{tail\_es} & details column / ROOT branch \\
+\code{CCC} & --- & \code{tail\_Ep} / \code{tail\_ep} & details column / ROOT branch \\
+\code{CFACT} & --- & \code{soft} / \code{soft\_factor} & details column / ROOT branch \\
+\code{CRS} & --- & \code{rad\_model} / \code{rad\_model} & details column / ROOT branch \\
+\code{STAT}, \code{SYST} & --- & \code{stat}, \code{syst} & details column and ROOT branch \\
+\code{FIN\_COR} & --- & \code{acc} / \code{acc\_factor} & details column / ROOT branch \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The legacy-bug switches are named after the defect they reproduce: \code{del\_overwrite},
+\code{spence\_legacy}, \code{spline\_bug}, \code{tbta\_lag}, \code{radiate\_overwrite} and \code{ejsz\_cap}.

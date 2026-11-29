@@ -1,0 +1,281 @@
+\chapter{Input and output files}
+\label{ch:files}
+
+This chapter shows which files radcor++ reads and writes, what the input must contain, the input formats, and the
+full input and output of a small run. Chapter~\ref{ch:cpp} lists the options.
+
+\section{At a glance}
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[font=\footnotesize, node distance=3mm,
+  file/.style={draw=ink2, fill=white, rounded corners=1pt, align=left, text width=44mm, inner sep=2.5pt, font=\scriptsize},
+  opt/.style={file, dashed},
+  prog/.style={draw=accent, fill=notebg, thick, rounded corners=3pt, align=center, text width=27mm, minimum height=30mm, font=\scriptsize},
+  arr/.style={-{Stealth[length=2mm]}, ink2, thick}]
+  \node[prog] (p) {\textbf{radcor unpol}\\or \textbf{radcor pol}\\[4pt]settings on the\\command line\\(\code{--set})};
+  \node[file, left=7mm of p, yshift=9mm] (in1) {\texttt{mydata.csv}\\\scriptsize target, angle, thicknesses,\\\scriptsize all spectra ($\nu$, $\sigma$, stat, syst);\\\scriptsize or a ROOT tree, or the original\\\scriptsize Fortran input files};
+  \node[opt, below=of in1] (in2) {\scriptsize E94-010 acceptance tables, only\\\scriptsize with \texttt{finite\_acc=1}};
+  \node[file, right=7mm of p, yshift=16mm] (o1) {main output (\texttt{--out})\\\scriptsize text: Born cross section per point};
+  \node[opt, below=of o1] (o2) {\texttt{--details} file\\\scriptsize text: every term, every point};
+  \node[opt, below=of o2] (o3) {\texttt{--root} file\\\scriptsize \texttt{TTree radcor}, same content};
+  \node[file, below=of o3] (o4) {screen: the settings and progress.\\Keep it: \texttt{| tee run.log}};
+  \draw[arr] (in1.east) -- (p.west |- in1.east);
+  \draw[arr] (in2.east) -- (p.west |- in2.east);
+  \foreach \o in {o1,o2,o3,o4} \draw[arr] (p.east |- \o.west) -- (\o.west);
+\end{tikzpicture}
+\caption[Files of a run]{Files of a run. Solid: always present; dashed: only if requested. Relative paths are taken
+relative to \code{--dir} (default: the current directory).}
+\label{fig:files}
+\end{figure}
+
+Three points are often misunderstood:
+\begin{itemize}
+  \item \textbf{One input file holds everything}: all spectra (all beam energies) of one scattering angle and target.
+    There is no separate file per spectrum, and one run treats one angle.
+  \item \textbf{The cross-section unit is yours.} The output is in the unit of the input (every term is linear in
+    $\sigma$). The header text ``pb/MeV-sr'' in the main output is fixed text.
+  \item \textbf{The ROOT file contains a tree and the run settings, but no histograms}. The tree has the same
+    content as the details table, one entry per point. Histograms and graphs are made from it (\S\ref{sec:files-root}).
+\end{itemize}
+
+\section{What the input must contain}
+\label{sec:files-content}
+
+Whatever the file format, a run needs the quantities of Table~\ref{tab:content}.
+
+\begin{table}[htb]
+\centering\small
+\caption{Content of the input, independent of the format. Energies in MeV, thicknesses in radiation lengths.}
+\label{tab:content}
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}p{0.27\linewidth}X@{}}
+\toprule
+Level & Quantity & Remarks \\
+\midrule
+run & target $Z$, $A$ & $Z$ enters $\xi$; $A$ gives the target mass $M_T=A\times$\code{amass} \\
+    & scattering angle $\theta$ [deg] & one angle per run \\
+    & number of passes & default 10, which is ample (\S\ref{sec:numerics}) \\
+\midrule
+spectrum & beam energy $E_0$ & spectra in increasing $E_0$ \\
+ & $t_{\text{target}}$, $t_b^{\text{mat}}$, $t_a^{\text{mat}}$ & material before and after the vertex
+   (Table~\ref{tab:thick}); radcor++ uses $t_b=t_{\text{target}}/2+t_b^{\text{mat}}$, $t_a=t_{\text{target}}/2+t_a^{\text{mat}}$ \\
+ & normalisation & multiplies the cross sections and the statistical errors (default 1) \\
+ & RC uncertainty fraction & enters only the systematic error of the output (default 0) \\
+\midrule
+point & $\nu=E_0-E'$ & increasing within a spectrum \\
+ & $\sigma$ (radiated) & any unit; output in the same unit \\
+ & statistical, systematic error & not used in the calculation; scaled and copied to the output \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Two requirements are not visible in the table. First, the tail integrals need the Born cross section at all incident
+energies below $\Es$ and at all $\Ep'$ above $\Ep$ up to the elastic line. Where the input spectra do not reach,
+radcor++ takes the cross section as zero below the first point of a spectrum, constant above its last point, and
+below the lowest beam energy the lowest spectrum scaled at fixed $\nu/\Es$ (\S\ref{sec:model}). With real data these
+regions should be filled with a model, as Chapter~\ref{ch:recipe} explains. Second, the elastic radiative tail must
+already be subtracted.
+
+What the cross section must be: fully corrected for everything \emph{except} radiation (efficiencies, dead time,
+acceptance, backgrounds), and \emph{not} corrected for radiation (\S\ref{sec:concepts-input}). The errors do not enter
+the calculation: they are scaled and copied to the output.
+
+\section{Input formats}
+\label{sec:files-formats}
+
+radcor++ reads the input in four formats, chosen with \code{--format} or from the file name:
+\begin{description}[leftmargin=1.5em,style=nextline]
+  \item[\code{csv}] a table with named columns, one row per point (files ending in \code{.csv}); the recommended format;
+  \item[\code{root}] a ROOT file with a \code{TTree points} whose branches are the CSV columns (files ending in \code{.root});
+  \item[\code{ele}] the input file of the original unpolarized Fortran (\code{ele-input}, \S\ref{sec:eleinput});
+  \item[\code{pol}] the input files of the original polarized Fortran (\code{radcor\_input.dat} + \code{ds.inp},
+    Chapter~\ref{ch:polarized}).
+\end{description}
+All four hold the same content (Table~\ref{tab:content}) and give the same result. \code{radcor convert} translates
+between them without loss, and \code{radcor check} validates an input:
+\begin{shell}
+radcor convert unpol --input ele-input --to e94010.csv          # original Fortran file -> CSV
+radcor convert unpol --input e94010.csv --to e94010.root        # CSV -> ROOT
+radcor convert unpol --input e94010.csv --to ele-input.new      # back, readable by the original Fortran
+radcor convert pol --input input/radcor_input.dat --data input/ds.inp --to pol.csv
+radcor check unpol --input e94010.csv                           # validate
+\end{shell}
+
+\paragraph{CSV.} Lines starting with \code{\#!} hold the run settings as \code{key=value}; other lines starting with
+\code{\#} are comments; the first other line names the columns, in any order; then one row per point. Only the columns
+you need are required:
+\begin{plaintext}
+#! Z=2 A=3 theta=15.5
+E0,nu,xs,stat,syst,t_before,t_after
+862,15.5,21678.4,1984.01,28279.2,0.007184,0.04166
+862,16.5,51229.7,2792.99,22924,0.007184,0.04166
+...
+\end{plaintext}
+
+\begin{table}[htb]
+\centering\small
+\caption{Keys and columns of the CSV and ROOT formats. Spectrum columns must have the same value on every row of a
+spectrum; an empty field takes the default.}
+\label{tab:csv}
+\begin{tabularx}{\linewidth}{@{}llX@{}}
+\toprule
+Name & Default & Meaning \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Run settings (\code{\#!} lines; ROOT: \code{TNamed run})}} \\
+\code{Z}, \code{A}, \code{theta} & --- (required) & target; scattering angle [deg] \\
+\code{kind} & \code{unpol} & \code{unpol} or \code{pol} \\
+\code{nitt} & 10 & number of passes \\
+\code{ZW}, \code{AW}, \code{ttheta} & 0 & kept only to write the original Fortran format back; not used \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Point columns}} \\
+\code{E0} & required & beam energy [MeV]; rows with the same \code{E0} form a spectrum \\
+\code{nu}, \code{xs} & required & $\nu$ [MeV]; radiated cross section (any unit) \\
+\code{stat}, \code{syst} & 0 & errors, copied (scaled) to the output \\
+\code{config} & 1 & 1 or 2: which of the two polarized cross-section differences \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Spectrum columns}} \\
+\code{t\_target}, \code{t\_before}, \code{t\_after} & 0 & thicknesses [r.l.]: the whole target, and the other
+  material before and after the vertex \\
+\code{rc\_sys}, \code{norm} & 0, 1 & RC uncertainty fraction; normalisation \\
+\code{loss\_s}, \code{loss\_p} & options & collisional losses [MeV], used with \code{collisional\_loss=1}; empty:
+  options \code{deltas}, \code{deltap} \\
+\code{acc\_table} & option & acceptance table file, used with \code{finite\_acc=1}; empty: option \code{acc\_cells} \\
+\code{title} & empty & a name for the spectrum \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{ROOT.} \code{TTree points}, one entry per point, with the columns of Table~\ref{tab:csv} as branches of
+any numeric type (\code{acc\_table} and \code{title} as \code{std::string}), and the run settings as the text of a
+\code{TNamed run}. \code{radcor convert} writes such a file from any other format.
+
+\paragraph{Validation.} Before a run, and in \code{radcor check}, the input is checked: $Z$, $A$, $\theta$ in range;
+spectra in strictly increasing $E_0$; at least two points per spectrum; $\nu$ strictly increasing and below $E_0$;
+finite numbers; thicknesses $\ge0$; \code{norm}${}>0$; in the polarized case, the two configurations on the same
+$\nu$ points. Every problem is listed with its spectrum and point, and the run does not start. (The original Fortran
+makes none of these checks; with unsorted input it gives wrong results without warning.)
+
+\paragraph{Python.} \code{python/radcor.py} takes the spectra as arrays and returns the details table as numpy arrays.
+It writes a CSV input, runs the \code{radcor} executable and reads the results back, so it needs nothing compiled:
+\begin{shell}
+import sys; sys.path.insert(0, "python"); import radcor
+spectra = [dict(E0=862.0,  nu=nu1, xs=xs1, stat=st1, t_before=7.184e-3, t_after=4.166e-2),
+           dict(E0=1716.9, nu=nu2, xs=xs2, stat=st2, t_before=7.922e-3, t_after=7.492e-2)]
+r = radcor.unfold(spectra, Z=2, A=3, theta=15.5)
+r["xs_born"], r["rc"], r["tail_Es"], r["stat"]       # one entry per point
+f = radcor.radiate(born_spectra, Z=2, A=3, theta=15.5)   # folding: f["rad_model"]
+\end{shell}
+Two more functions: \code{radcor.run} runs an input file of any format, and \code{radcor.read\_details} reads a
+details table. \code{examples/python\_unfold.py} is a complete example. For real data with a model filling the
+missing kinematics, use \code{python/radcor\_recipe.py} (Chapter~\ref{ch:recipe}).
+
+\section{A complete example}
+\label{sec:files-example}
+
+The smallest useful illustration is two spectra. The file below was cut from the E94-010 input: the 862 and
+1717~MeV spectra, keeping every 40th and every 18th point. \textbf{It is too sparse to give correct numbers} (see the
+end of this section); it is meant to show the complete input and output.
+
+\paragraph{Input} (\code{examples/mini/mini.csv}, complete):
+\lstinputlisting[style=base,language=plain,basicstyle=\ttfamily\footnotesize]{examples/mini/mini.csv}
+
+\paragraph{Command.} From the directory of the example:
+\begin{shell}
+cd examples/mini
+radcor unpol --input mini.csv --out output/mini_born.dat --details output/mini_details.txt \
+       --root output/mini_details.root | tee output/cpp.log
+\end{shell}
+The same spectra in the format of the original Fortran are in \code{examples/mini/ele-input}; with \code{--fortran},
+radcor++ and the original program give byte-identical output on them (Part~\ref{part:fortran}).
+
+\paragraph{Screen output.} radcor++ prints the settings, then one line per spectrum and pass (beam energy, pass
+number). The settings are also stored in the details and ROOT files, but not in the main output file, so
+keep the log if you use only the main output.
+\lstinputlisting[style=base,language=plain,basicstyle=\ttfamily\footnotesize,lastline=7]{examples/mini/output/cpp.log}
+(and so on up to pass 10).
+
+\paragraph{Main output} (\code{output/mini\_born.dat}, complete):
+\lstinputlisting[style=base,language=plain,basicstyle=\ttfamily\footnotesize]{examples/mini/output/mini_born.dat}
+One row per input point, except that \textbf{the last point of each spectrum is not written} (415.5 and 950~MeV are
+missing), as in the original program; the details output below has every point. \code{XSi} is the input, \code{XSf} the Born cross section, \code{STAT} and \code{SYST} the scaled
+errors (Table~\ref{tab:outcols}). With \code{finite\_acc=1} a column \code{XSfc} appears between \code{XSf} and
+\code{STAT}. There is no RC-factor column: it is \code{XSi/XSf}, or the \code{RC} column of the details output. (With the
+E94-010 collisional shift on, only the details output gives it correctly, \S\ref{sec:pairing}.)
+
+\paragraph{Details output} (\code{--details}; complete). The file starts with comment lines: what the columns
+are, then the run settings (lines starting with \code{\#!}):
+\lstinputlisting[style=base,language=plain,basicstyle=\ttfamily\footnotesize,lastline=9,breaklines=true]{examples/mini/output/details_head.txt}
+The table has 18 columns, too wide for this page. It is shown here in three parts: the kinematics, the terms of the
+calculation, and the RC factor with the errors. The column \code{conf} (always 1 for unpolarized) is omitted.
+\lstinputlisting[style=base,language=plain,basicstyle=\ttfamily\footnotesize]{examples/mini/output/details_kin.txt}
+\lstinputlisting[style=base,language=plain,basicstyle=\ttfamily\footnotesize]{examples/mini/output/details_terms.txt}
+\lstinputlisting[style=base,language=plain,basicstyle=\ttfamily\footnotesize]{examples/mini/output/details_err.txt}
+One row per input point, \emph{including} the last of each spectrum, at the kinematics actually used. The columns are
+the terms of Eq.~(\ref{eq:stein}) (Table~\ref{tab:details}): \code{soft} is the soft+virtual
+factor, \code{tail\_Es} and \code{tail\_Ep} are the two tail integrals, and \code{rad\_model} is their sum with the Born
+model. Two checks can be read off directly:
+$\code{rad\_model}\approx\code{xs\_in}$ (the radiated model reproduces the data, i.e.\ the iteration has converged),
+and $\code{prev}\approx\code{xs\_born}$ (the last pass changed nothing). \code{acc} is 1 because \code{finite\_acc=0}.
+
+\paragraph{ROOT output}
+\label{sec:files-root}
+(\code{--root}). The file holds a \code{TTree} called \code{radcor}, with one entry per point and the same content
+as the details table, and a \code{TNamed} called \code{settings}. Listing it in ROOT:
+\begin{plaintext}
+root [0] TFile f("mini_details.root"); f.ls();
+  KEY: TTree   radcor;1    radcor per-point results (last iteration); energies MeV, xs in input units
+  KEY: TNamed  settings;1  radcor unpol (double) ...
+root [1] f.Get("settings")->Print()      // the run settings, as on the screen
+root [2] radcor->Print()                 // 22 entries, 18 branches:
+  spectrum/I config/I point/I e0/D es/D ep/D nu/D xs_in/D tail_es/D tail_ep/D soft_factor/D
+  rad_model/D xs_born/D xs_born_prev/D rc/D stat/D syst/D acc_factor/D
+root [3] radcor->Scan("spectrum:point:nu:xs_in:xs_born:rc", "spectrum==2 && point<=4")
+*    Row   *   spectrum *      point *         nu *      xs_in *    xs_born *         rc *
+*       11 *          2 *          1 *         50 *    1766.68 * 3982.05643 * 0.44366021 *
+*       12 *          2 *          2 *        140 *    28077.1 * 47056.2356 * 0.59667118 *
+*       13 *          2 *          3 *        230 *    7568.99 * 930.109310 * 8.13774243 *
+*       14 *          2 *          4 *        320 *    7354.06 * 8592.00239 * 0.85591922 *
+\end{plaintext}
+The tree contains no histograms. Histograms and graphs are made from it, for example
+\begin{shell}
+radcor->Draw("rc:nu", "spectrum==2", "L")                      // RC factor vs nu, 1717 MeV
+radcor->Draw("xs_born:nu:stat", "spectrum==2", "goff")         // then a TGraphErrors from GetV1..V3
+\end{shell}
+or with the macro of \S\ref{sec:details}.
+
+\begin{warnbox}[The example's numbers are wrong, and that is the lesson]
+Spectrum 2, point 3 (row 13 of the ROOT scan) has an RC factor of 8: the Born value at 1717~MeV, $\nu=230$~MeV is \numminibad, while the same
+calculation on the full-resolution input gives \numminifull\ (a factor \numminiratio). The point lies just after the
+quasi-elastic peak. With 90~MeV between points, the model draws a straight line from the peak at 140~MeV to 230~MeV,
+overestimates the tail under the point, and subtracts too much (Fig.~\ref{fig:mini}). The radiative tails are
+integrals over the \emph{model}, and the model is the input spectra. They must therefore resolve every structure
+(peaks, the dip) on the scale of $\Delta$ and of the peak widths. The E94-010 spectra use 1--50~MeV spacing.
+\end{warnbox}
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\linewidth]{figures/mini.pdf}
+  \caption[Sparse vs full input]{The 11-point example (symbols) against the full-resolution E94-010 input (lines),
+  with identical settings. Away from the peaks the sparse input is close; next to them it is wrong by tens of percent, and by a
+  factor \numminiratio\ at 1717~MeV, $\nu=230$~MeV.}
+  \label{fig:mini}
+\end{figure}
+
+\section{Which run do I need?}
+\label{sec:files-recipes}
+
+\begin{description}[leftmargin=1.5em]
+  \item[Correct my measured spectra.] Follow Chapter~\ref{ch:recipe}: your spectra plus a model tuned to them,
+    unfolded together (\code{python/radcor\_recipe.py}). Output: the Born cross section with statistical and
+    systematic errors, at your measured points. If your spectra alone cover everything the correction needs (several
+    beam energies, starting near threshold), \code{radcor unpol --input mydata.csv --details d.txt} is enough; the
+    Born cross section is the \code{xs\_born} column.
+  \item[Radiate a model to compare with data (folding).] Input: the same format, but the cross-section column holds
+    the \emph{Born model} on the grid where you want the radiated values, for all beam energies needed by the tails.
+    Run \code{radcor unpol --set radiate=1 --set nitt=1 --details folded.txt}, or \code{radcor.radiate} in Python.
+    Output: the \code{rad\_model} column of the details file. The main output file is not useful in this mode.
+  \item[Correct data with a model (model ratio).] Fold the model as above, then divide your data by
+    $\code{rad\_model}/\sigma_{\text{model}}$ at each point. \code{radcor\_recipe} computes it together with the
+    unfolding (\code{born\_ratio} in its output).
+  \item[Get the RC factor of an unfolding.] The \code{RC} column of the details output (\code{xs\_in/xs\_born}).
+\end{description}

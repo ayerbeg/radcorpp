@@ -1,0 +1,164 @@
+\documentclass[11pt,letterpaper,oneside]{report}
+
+% ---------------------------------------------------------------- packages
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in,headheight=14pt]{geometry}
+\usepackage{microtype}
+\DisableLigatures[-]{family=tt*}  % keep "--" as two hyphens in code
+\usepackage{amsmath,amssymb,mathtools,bm}
+\usepackage[dvipsnames,table]{xcolor}
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,longtable,multirow,array}
+\usepackage{siunitx}
+\usepackage{listings}
+% \Needspace{len}: start a new page unless len of space is left (as in needspace.sty)
+\makeatletter
+\newcommand{\Needspace}[1]{\par\penalty-100\begingroup\setlength{\dimen@}{#1}%
+  \vskip\z@\@plus\dimen@\penalty-100\vskip\z@\@plus-\dimen@\vskip\dimen@\penalty9999%
+  \vskip-\dimen@\vskip\z@skip\endgroup}
+\makeatother
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
+\usepackage[colorlinks=true,linkcolor=NavyBlue,citecolor=ForestGreen,urlcolor=NavyBlue]{hyperref}
+
+% ---------------------------------------------------------------- look
+\definecolor{accent}{HTML}{2A78D6}
+\definecolor{ink2}{HTML}{52514E}
+\definecolor{codebg}{HTML}{F5F5F3}
+\definecolor{warnbg}{HTML}{FDF1EC}
+\definecolor{warnfr}{HTML}{EB6834}
+\definecolor{notebg}{HTML}{EEF4FC}
+
+\titleformat{\chapter}[display]{\normalfont\bfseries\color{accent}}{\large\mdseries\scshape Chapter \thechapter}{4pt}{\huge\color{black}}
+\titlespacing*{\chapter}{0pt}{0pt}{18pt}
+\titleformat{\section}{\normalfont\Large\bfseries}{\color{accent}\thesection}{0.8em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries}{\color{accent}\thesubsection}{0.8em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{ink2}\nouppercase{\leftmark}}
+\fancyhead[R]{\small\color{ink2}radcor++ manual}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0pt}}
+
+\captionsetup{font=small,labelfont=bf,margin=0.5em}
+\setlist{itemsep=2pt,topsep=4pt}
+\sisetup{group-minimum-digits=4}
+
+\lstdefinestyle{base}{basicstyle=\ttfamily\small,backgroundcolor=\color{codebg},frame=single,
+  rulecolor=\color{codebg},framesep=4pt,xleftmargin=6pt,xrightmargin=6pt,columns=fullflexible,
+  keepspaces=true,showstringspaces=false,breaklines=true,commentstyle=\color{ink2}\itshape,
+  keywordstyle=\color{accent}\bfseries,upquote=true,aboveskip=8pt,belowskip=8pt}
+\lstset{style=base}
+\lstdefinelanguage{plain}{}
+\lstnewenvironment{shell}{\lstset{style=base,language=bash,keywordstyle=\color{black}}}{}
+\lstnewenvironment{plaintext}{\lstset{style=base,language=plain,basicstyle=\ttfamily\footnotesize}}{}
+\lstnewenvironment{widetext}{\lstset{style=base,language=plain,basicstyle=\ttfamily\tiny,breaklines=false}}{}
+
+% boxes (no tcolorbox on this system: built from \colorbox + minipage)
+\newenvironment{notebox}[1][Note]{\par\medskip\noindent\begin{lrbox}{0}\begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}\textbf{\color{accent}#1.}\ }%
+  {\end{minipage}\end{lrbox}\fcolorbox{accent}{notebg}{\usebox{0}}\par\medskip}
+\newenvironment{warnbox}[1][Warning]{\par\medskip\noindent\begin{lrbox}{0}\begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}\textbf{\color{warnfr}#1.}\ }%
+  {\end{minipage}\end{lrbox}\fcolorbox{warnfr}{warnbg}{\usebox{0}}\par\medskip}
+
+% evidence labels
+\newcommand{\tagE}{\textsf{\scriptsize\colorbox{ForestGreen!20}{E}}}
+\newcommand{\tagP}{\textsf{\scriptsize\colorbox{Goldenrod!35}{P}}}
+\newcommand{\tagU}{\textsf{\scriptsize\colorbox{Red!20}{U}}}
+
+% short-hands
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\Es}{E_s}
+\newcommand{\Ep}{E_p}
+\newcommand{\sB}{\sigma_{\mathrm{B}}}
+\newcommand{\sR}{\sigma_{\mathrm{rad}}}
+\newcommand{\MT}{[MT]}
+\newcommand{\Fbar}{\bar F}
+\newcommand{\U}[1]{\code{U:#1}}
+\newcommand{\Pl}[1]{\code{P:#1}}
+
+\input{figures/numbers.tex}
+
+\begin{document}
+
+% ---------------------------------------------------------------- title
+\begin{titlepage}
+\setlength{\parindent}{0pt}
+{\color{accent}\rule{\linewidth}{8pt}}\par
+\vspace*{2.0cm}
+{\color{ink2}\large\scshape Radiative corrections for inclusive electron scattering}\par\vspace{10pt}
+{\fontsize{34}{40}\selectfont\bfseries radcor++\par}\vspace{8pt}
+{\LARGE User guide, physics and validation\par}
+\vspace{1.2cm}
+{\color{accent}\rule{\linewidth}{1pt}}\par\vspace{0.6cm}
+\begin{minipage}[t]{0.55\linewidth}\small
+radcor++ removes radiative effects from measured inclusive electron-scattering cross sections and returns the
+Born cross section, with its errors and every term of the calculation. This manual explains how to use it on real
+data (what comes from the data, what from a model), what goes in and comes out, the physics it implements (Mo \&
+Tsai 1969; Stein \emph{et al.} 1975), how it was validated, and its known limitations. Part~III documents the original
+Fortran program \code{nradcor} (L.~Whitney, SLAC; K.~Slifer, JLab E94-010), from which radcor++ was derived and which
+it reproduces exactly on request. All numbers and plots come from runs that can be reproduced
+(Appendix~\ref{app:ref}, \S\ref{sec:reproduce}).
+\end{minipage}\hfill
+\begin{minipage}[t]{0.38\linewidth}\small\raggedleft
+\textbf{Version} 0.5 \quad (\today)\\[4pt]
+\textbf{Prepared for} Carlos Ayerbe, JLab\\[4pt]
+\textbf{Prepared by} RadCor-Director\\(Claude, Anthropic)
+\end{minipage}
+\vfill
+\begin{center}
+\includegraphics[width=0.85\linewidth]{figures/kinematics.pdf}
+\end{center}
+\end{titlepage}
+
+\pagenumbering{roman}
+\tableofcontents
+\listoffigures
+\clearpage
+\pagenumbering{arabic}
+
+\part{Using radcor++}
+\input{chapters/01_overview}
+\input{chapters/01b_concepts}
+\input{chapters/09b_recipe}
+\input{chapters/01c_files}
+\input{chapters/06_cpp}
+\input{chapters/05_polarized}
+
+\part{Physics and validation}
+\input{chapters/02_physics}
+\input{chapters/03_algorithm}
+\input{chapters/07_validation}
+\input{chapters/08_issues}
+
+\part{The original Fortran programs}\label{part:fortran}
+\input{chapters/04_fortran_manual}
+
+\appendix
+\input{chapters/A_reference}
+\input{chapters/B_names}
+
+\begin{thebibliography}{9}
+\bibitem{MT} L.~W.~Mo and Y.~S.~Tsai, \emph{Radiative corrections to elastic and inelastic $ep$ and $\mu p$
+  scattering}, Rev.\ Mod.\ Phys.\ \textbf{41}, 205 (1969). Cited as [MT]; equations quoted by number and page,
+  read from the scanned pages (not from OCR).
+\bibitem{Stein} S.~Stein \emph{et al.}, \emph{Electron scattering at 4$^\circ$ with energies of 4.5--20 GeV},
+  Phys.\ Rev.\ D \textbf{12}, 1884 (1975), Appendix A. Cited as [St].
+\bibitem{Miller} G.~Miller, \emph{Inelastic electron-proton scattering at large momentum transfers},
+  Ph.D.\ thesis, SLAC-R-129 (1971), Appendix A.V. Cited as [Mi].
+\bibitem{Tsai74} Y.~S.~Tsai, \emph{Pair production and bremsstrahlung of charged leptons},
+  Rev.\ Mod.\ Phys.\ \textbf{46}, 815 (1974).
+\bibitem{Slifer} K.~Slifer, \emph{Radiative corrections for E94-010} (\code{newcodes.pdf}, distributed with the Fortran code),
+  E94-010 technical note v1.0, 21 Feb 2003.
+\bibitem{NR} W.~H.~Press \emph{et al.}, \emph{Numerical Recipes in Fortran 77}, 2nd ed., Cambridge (1992), \S3.3.
+\end{thebibliography}
+
+\end{document}

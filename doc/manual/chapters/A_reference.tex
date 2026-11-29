@@ -1,0 +1,95 @@
+\chapter{Reference tables}
+\label{app:ref}
+
+\section{Equations used, with their sources}
+
+\begin{longtable}{@{}p{0.27\linewidth}p{0.30\linewidth}p{0.36\linewidth}@{}}
+\toprule
+Quantity & Source & Code \\
+\midrule\endhead
+Radiated continuum & [MT] IV.1, p.~213 & --- (Stein form used instead) \\
+Unfolding & [MT] IV.2, p.~214; \S IV.B & main loop, \U{552} \\
+$\delta_t$, $\delta_r$ & [MT] p.~214 & absorbed into CFACT \\
+$b$, $\eta$ & [MT] A.4--A.5, p.~226; [St] A45--A46 & $b=4/3$ (\U{495}); $\eta$ as printed \\
+Equivalent radiator $t_r$ & [MT] III.14, p.~213; [St] A57 & \U{513--514} \\
+Radiating formula & [St] A82, p.~1917 & CFACT, \code{FES}, \code{FEP} \\
+$\Fbar$ & [St] A44 & \U{516--521} (B-1) \\
+$\xi$ & [St] A52 & \U{531--533} \\
+$R$ & [St] A83 & \U{530} \\
+$\Phi$ (Spence) & [MT] II.8; [St] A48 & \U{383--389} \\
+Miller kernels & [Mi] A.V Eqs.~5--10, pp.~123--126 & Whitney \code{V}, \code{WM}, \code{GAMMA} (dead in U, P) \\
+Exact elastic tail & [MT] B.5, p.~230 & not implemented \\
+Strip approximation error & [MT] A.21--A.22, pp.~228--229 & --- \\
+\bottomrule
+\end{longtable}
+
+\paragraph{Printing issues in [MT].} These can be seen on the scanned page; none is our inference.
+\begin{itemize}
+  \item II.2 (p.~207): $f(\theta)$ contains $\Phi(-\sin^2\frac\theta2)$.
+  \item A.4 (p.~226): the factor in $b$ is $1/9$, as in Stein A45. The dead statement function \code{B} of the code (\U{130--137}) uses constants of the Tsai-1974 type~\cite{Tsai74} (184.15, 1194), equivalent to $1/12$ \tagU.
+  \item App.~D item (6) refers to ``Eq.~(VI.2)''; there is no Sec.~VI.
+  \item p.~227 cites Fig.~6 for a comparison shown in Fig.~8.
+  \item Appendix C ends at C.11: there is no ``C.24''.
+\end{itemize}
+
+\section{Routine map of the unpolarized \code{nradcor.f} (U)}
+
+\begin{longtable}{@{}p{0.2\linewidth}p{0.16\linewidth}p{0.58\linewidth}@{}}
+\toprule
+Routine & Lines & Role and remarks \\
+\midrule\endhead
+main program & \U{1--714} & input (\U{242--373}), iteration (\U{394--606}), output (\U{668--714}) \\
+\code{FES} & \U{1114--1192} & $\Es'$ integrand, Eq.~(\ref{eq:ks}) \\
+\code{FEP} & \U{1202--1285} & $\Ep'$ integrand, Eq.~(\ref{eq:kp}) \\
+\code{phi} & \U{1196} & $1-v+\frac34v^2$ \\
+\code{FTCS} & \U{969--1022} & model between spectra (\S\ref{sec:model}) \\
+\code{TERP} & \U{823--890} & model within a spectrum; binary search sets \code{MIN=1} (harmless in all cases traced) \\
+\code{SIM} & \U{1074--1101} & composite Simpson \\
+\code{SPLINE}, \code{SPLINT} & \U{1474--1543} & back-shift after collisional loss (B-3) \\
+\code{GET\_FINITE\_COR} & \U{1547} & reads acceptance tables \\
+\code{INTERP} \& helpers & \U{1579--1918} & S.~Choi's interpolator (B-5, B-6) \\
+\code{GET\_W} & \U{1920} & $W$ for RADIATE printout \\
+\code{V}, \code{WM}, \code{FMIN}, \code{GAMMA} & \U{1026--1110} & Whitney/Miller kernels, dead \\
+\code{TTERP}, \code{TAILPL} & \U{904}, \U{1389} & elastic-tail subtraction, never called \\
+plotting, \code{AVGPRP}, \code{PUTROW} & --- & dead \\
+\bottomrule
+\end{longtable}
+
+\section{Differences between Whitney's code and Slifer's}
+
+\begin{longtable}{@{}p{0.06\linewidth}p{0.42\linewidth}p{0.45\linewidth}@{}}
+\toprule
+& Whitney (Saclay version) & Slifer (U) \\
+\midrule\endhead
+D1 & $T$ in g/cm$^2$, $X_0$ computed, target angle used & thicknesses in r.l. per spectrum; \code{TTHETA} unused \\
+D2 & Miller CFACT with symmetric exponent & Stein CFACT, separate $t_b'$, $t_a'$ \\
+D3 & Miller kernels \code{V}, \code{WM} & Stein kernels, $b=4/3$, $\xi$ from target $Z$ \\
+D4 & --- & \code{INTERNAL}/\code{EXTERNAL} switches \\
+D5 & --- & collisional-loss shift + spline (B-3) \\
+D6 & --- & finite-acceptance factor (B-6) \\
+D7 & \code{JSZ} uninitialised & \code{JSZ}${}=0$ \\
+D8 & \code{EJSZ} cap & cap commented out \\
+D9 & arrays $13\times400$ & $13\times1500$ \\
+D10 & --- & error model with \code{RC\_SYS} \\
+D11 & --- & RADIATE mode (B-4) \\
+D12 & all points written & last point of each spectrum dropped \\
+D13 & \code{DEL} constant & \code{DEL} overwritten (B-2) \\
+\bottomrule
+\end{longtable}
+
+\section{Reproducing this document}
+\label{sec:reproduce}
+The LaTeX sources of this manual come with the scripts that make every run, figure and quoted number. They need the
+radcor++ built (Chapter~\ref{ch:cpp}); the inputs are the E94-010 files of radcor++ (\code{data/e94010}). The
+sources are in \code{doc/manual}; from that directory:
+\begin{shell}
+scripts/make_runs.sh                # ~3 min: all radcor++ runs, into data/
+scripts/run_mini.sh                 # the small example of Chapter 4 (radcor++; Fortran too if
+                                    #   FORTRAN_NRADCOR points to the unpolarized executable)
+python3 scripts/make_plots.py       # figures/*.pdf, figures/numbers.tex, tables
+root -l -b -q 'examples/plot_rc.C("data/u/output/ex.root",4,"figures/rc_root.eps")' && epstopdf figures/rc_root.eps
+make recipe-figures                 # ~10 min: the example of Chapter 3 (examples/recipe), its figures
+make                                # pdflatex -> radcor_manual.pdf;  make install copies it to doc/
+\end{shell}
+Numbers quoted in the text come from \code{figures/numbers.tex}, which the plotting script writes, so the text and
+the plots cannot disagree.

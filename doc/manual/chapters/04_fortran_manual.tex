@@ -1,0 +1,305 @@
+\chapter{The original Fortran programs}
+\label{ch:fortran}
+
+radcor++ was derived from three generations of Fortran code, all distributed with it in \code{fortran/}:
+\begin{description}[leftmargin=1.5em,style=nextline]
+  \item[\code{radcor.f} (Whitney)] L.~Whitney's SLAC unfolding program, based on Miller's thesis~\cite{Miller}, in a
+    version adapted at Saclay (``PROGRAMME WHITNEY ADAPTE AU SUN''). It does not compile with gfortran~16.
+  \item[\code{nradcor.f}, unpolarized (Slifer)] K.~Slifer's version for JLab E94-010 ($^3$He, $\theta=15.5^\circ$):
+    Stein kernels, cleaner input, collisional-loss shift, finite-acceptance factor. This manual calls it
+    \textbf{U}; its line numbers are written \U{nnn}.
+  \item[\code{nradcor.f}, polarized (Slifer)] The same kernels applied to two polarized cross-section
+    differences, \textbf{P}, written \Pl{nnn}.
+\end{description}
+radcor++ with \code{--fortran} reproduces U and P byte for byte (\S\ref{sec:parity}). The differences between
+Whitney's and Slifer's programs are listed in Appendix~\ref{app:ref}. This chapter is for running the originals
+themselves, for example to check radcor++ against them; everything else is in Parts~I and~II.
+
+\section{Building}
+
+Plain \code{gfortran -std=legacy} fails. The source has lines longer than 72 columns and character constants in
+\code{REAL} \code{DATA} statements. With gfortran 16.2 this works (it is what \code{make -C fortran} does in radcor++):
+\begin{shell}
+gfortran -std=legacy -ffixed-line-length-none -fdec-char-conversions -O0 -g -o nradcor nradcor.f
+\end{shell}
+Two compiler warnings are real defects:
+\begin{itemize}
+  \item ``Array reference out of bounds (0 < 1)'': bug B-3 in \code{SPLINE};
+  \item ``Rank mismatch in argument eyi'': B-5.
+\end{itemize}
+\code{-finit-local-zero} and \code{-fno-automatic} are \emph{not} needed for U: the shipped code gives the same output
+without them (\S\ref{sec:parity}). P reads two never-initialised variables (B-7). With the flags above it
+reproduces the shipped \code{ds.rc3.safe}, but this depends on the compiler zero-filling that memory \tagP.
+Whitney's \code{radcor.f} does not compile: \code{I=NE} redefines a \code{DO} variable (W:433, the broken
+\code{IFF=1} path).
+
+\section{Running}
+
+The program takes no arguments and reads no standard input. Run it from a directory containing
+\begin{plaintext}
+ele-input                                   all input (see below)
+input/<cell>_qfs_finite_acceptance.out      six E94-010 tables; ALWAYS read, even with FINITE_ACC off (U:192)
+output/                                     must exist; the result goes to output/E94010_xs_unfolded.dat
+\end{plaintext}
+It prints the beam energy and the pass number after each spectrum. The E94-010 example (6 spectra, 1031 points,
+10 passes) runs in 0.9~s.
+
+\section{Input file \code{ele-input}}
+\label{sec:eleinput}
+
+All reads are list-directed (free format): commas or blanks separate values, and anything after the values on a line
+is ignored, so comments can follow. Energies are in MeV, angles in degrees, thicknesses in radiation lengths. Cross
+sections can be in any unit (\S\ref{sec:units}). The beginning of the E94-010 file, with the meaning of each line:
+
+\begin{plaintext}
+10                                ! NITT   number of unfolding passes
+6                                 ! NE     number of spectra (<= 13)
+02 03 15.5                        ! Z, A, THETA [deg]                 target and scattering angle
+13 27 00.0                        ! ZW, AW, TTHETA                    read, NOT used by the Stein code
+0.0 7.184E-3 4.166E-2 0.15 1.0    ! TX TIW TFW RC_SYS RNORME  for spectrum 1 (one line per spectrum)
+0.0 7.922E-3 7.492E-2 0.05 1.0    !   ... spectrum 2
+0.0 7.269E-3 3.739E-2 0.05 1.0    !   ... (NE lines in total)
+0.0 7.922E-3 7.492E-2 0.05 1.0
+0.0 7.184E-3 4.166E-2 0.05 1.0
+0.0 7.269E-3 3.739E-2 0.05 1.0
+8_SY_xs                           ! title of spectrum 1 (first 7 characters read, not used)
+862.0, 846.5, 1.0, 405            ! ES0, EMX, DE, NP   beam energy, (unused), (unused), number of points
+  15.5   0.216784E+05   0.198401E+04   0.282792E+05     ! nu, xs, stat, syst   (NP lines, increasing nu)
+  16.5   0.512297E+05   0.279299E+04   0.229240E+05
+  ...                                                   ! then title, header and points of spectrum 2, ...
+\end{plaintext}
+
+\begin{table}[htb]
+\centering\small
+\caption{Per-spectrum material parameters.}
+\label{tab:thick}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Variable & Meaning \\
+\midrule
+\code{TX} & target thickness [r.l.]. Set it to 0: the code adds \code{TX}/2 to both sides, and E94-010 includes the target
+  in \code{TIW}/\code{TFW} \\
+\code{TIW} & \emph{total} material before the vertex [r.l.], including half the target ($t_b$) \\
+\code{TFW} & total material after the vertex [r.l.], target part and windows ($t_a$) \\
+\code{RC\_SYS} & relative systematic uncertainty you assign to the correction. The code adds
+  $\code{RC\_SYS}\cdot|\text{XSi}-\text{XSf}|$ in quadrature to the systematic error: with 0.05, 5\% of the size of the
+  correction is quoted as its uncertainty \\
+\code{RNORME} & a normalisation factor for the whole spectrum, e.g.\ to apply an updated target density or luminosity
+  without rewriting the data. It multiplies the cross section and the statistical error (not the systematic one); 1.0 = no change \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Preparing the input}
+
+\paragraph{The data columns.} Each point is $\nu$ [MeV], the cross section, its statistical error and its systematic
+error, all in the same unit. The cross section must be fully corrected \emph{except} for radiation
+(Chapter~\ref{ch:concepts}). The errors are not used in the calculation; they are only scaled and passed to the output.
+
+\paragraph{The thicknesses.} \code{TIW} and \code{TFW} are sums over every material layer the electron crosses before and
+after the scattering point:
+\[
+t=\sum_i\frac{\rho_i\,d_i}{X_{0,i}},
+\]
+with $\rho_i d_i$ the areal density along the electron's \emph{actual path} [g/cm$^2$] and $X_{0,i}$ the radiation
+length of the material [g/cm$^2$] (PDG tables, or Tsai 1974~\cite{Tsai74}). Points to watch:
+\begin{itemize}
+  \item use the path length, not the nominal thickness: a wall crossed at an angle $\alpha$ counts as $d/\cos\alpha$ (or
+    $d/\sin\theta$ for the side wall of a cylindrical cell). The code does not apply any geometry (\code{TTHETA} is
+    read but unused);
+  \item put \emph{half} the target material on each side (the average scattering point is the target centre), and set
+    \code{TX}${}=0$;
+  \item ``after'' includes everything up to where the momentum is measured: target-cell wall, scattering-chamber window,
+    spectrometer entrance window and any air gap \tagP;
+  \item for E94-010, \code{TFW} is 5--10 times \code{TIW}. This is consistent with the scattered electron crossing the
+    glass side wall of the cell at a shallow angle \tagP. The code has no record of how the numbers were obtained.
+\end{itemize}
+
+\paragraph{Spectrum header.} \code{ES0} is the beam energy in MeV. \code{EMX} (maximum final energy) and \code{DE} (point spacing) are
+read but not used: their only uses are in comments (\U{296}, \U{311}, \U{348}). Nothing in the correction assumes equally spaced points \tagP. \code{NP} must equal the number of point lines that follow.
+
+\paragraph{Requirements the code relies on but does not check.}
+\begin{enumerate}
+  \item Spectra in \textbf{increasing} beam energy; points in \textbf{increasing} $\nu$. \code{TERP}'s binary search
+    and the spline need this.
+  \item The highest-energy spectrum must be at least as high as any energy you want corrected. Above it the program
+    stops (\code{ES(NE) IS LESS THAN EO}).
+  \item Coverage: the model is only as good as the region of the $(\Es',\Ep')$ plane your spectra cover
+    (Fig.~\ref{fig:kinematics}). Below the first $\nu$ of each spectrum the model is zero.
+  \item Points with $\sigma\le0$ that have non-zero neighbours are replaced by the neighbours' average (\U{352--361}).
+    An isolated zero gives Inf/NaN in the error columns (B-8).
+  \item $\code{NE}\le13$ and $\code{NP}\le1499$ (array sizes).
+\end{enumerate}
+
+\section{Switches that live in the source}
+\label{sec:switches}
+
+These are not in the input file. Changing them means editing \code{nradcor.f} and recompiling. In radcor++ each
+one is a run-time option (Table~\ref{tab:options}).
+
+\begin{table}[htb]
+\centering\small
+\caption{Hard-coded switches of the unpolarized \code{nradcor.f} (U).}
+\label{tab:switches}
+\begin{tabularx}{\linewidth}{@{}lllX@{}}
+\toprule
+Variable & Line & Default & Meaning \\
+\midrule
+\code{INTERNAL} & \U{151} & \code{.TRUE.} & internal RC: $t_r$ and the vertex terms of $\Fbar$ \\
+\code{EXTERNAL} & \U{152} & \code{.TRUE.} & external RC: $t_b$, $t_a$, $\xi$ \\
+\code{COLLISIONAL\_LOSS} & \U{155} & \code{.TRUE.} & shift by $\Delta_S$, $\Delta_P$ and spline back (\S\ref{sec:closs}). \textbf{E94-010 values} \\
+\code{DELTAS}, \code{DELTAP} & \U{125--126} & E94-010 & most-probable losses [MeV] per spectrum index \\
+\code{FINITE\_ACC} & \U{156} & \code{.TRUE.} & multiply by the QFS finite-acceptance factor (\S\ref{sec:finiteacc}). \textbf{E94-010 only} \\
+\code{RADIATE} & \U{158} & \code{.FALSE.} & fold a Born input instead of unfolding (\S\ref{sec:radiate}) \\
+\code{CUTE} & \U{167} & 10. & $\Delta$ [MeV], the soft/hard split \\
+\code{NUM}, \code{DEL} & \U{165--166} & 80, 1. & Simpson: minimum steps, maximum step [MeV]. \code{DEL} is overwritten by \code{CUTE} (B-2) \\
+\code{VCOUL} & \U{163} & 0. & Coulomb shift, a Saclay leftover; keep 0 \\
+\code{IFF} & --- & 0 & broken path; keep 0 \\
+file names & \U{170--171}, \U{1553--1557} & --- & input, output and acceptance files \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Output file}
+\label{sec:output}
+
+A commented header, then one line per point. The \textbf{last point of each spectrum is not written} (\U{690}).
+\begin{plaintext}
+#   E0   E-E'         XSi         XSf        XSfc        STAT        SYST
+#------------------------------------------------------------------------
+ 862.0   15.5  0.2168E+05  0.1873E+06  0.1895E+06  0.6582E+04  0.3537E+05
+ 862.0   16.5  0.5123E+05  0.2457E+06  0.2488E+06  0.7646E+04  0.3676E+05
+ 862.0   17.5  0.6840E+05  0.2779E+06  0.2817E+06  0.8115E+04  0.3721E+05
+\end{plaintext}
+
+\begin{table}[htb]
+\centering\small
+\caption{Output columns.}
+\label{tab:outcols}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Column & Meaning \\
+\midrule
+\code{E0} & beam energy as given (not shifted) \\
+\code{E-E'} & $\nu_0$ as given \\
+\code{XSi} & input cross section $\times$ \code{RNORME} \\
+\code{XSf} & \textbf{unfolded Born cross section}, spline-interpolated to $\nu_0$ if \code{COLLISIONAL\_LOSS} \\
+\code{XSfc} & \code{XSf} $\times$ finite-acceptance factor (only with \code{FINITE\_ACC}) \\
+\code{STAT} & stat $\times$ XSf/XSi: the \emph{relative} statistical error of the input is kept. This ignores the
+  statistical noise the tails bring in from the other points, which is correlated between points \\
+\code{SYST} & $\sqrt{(\text{syst}\cdot\text{XSf}/\text{XSi})^2+(\code{RC\_SYS}\,|\text{XSi}-\text{XSf}|)^2}$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Units}
+\label{sec:units}
+Every term of Eq.~(\ref{eq:stein}) is linear in $\sigma$, so the output is in the units of the input. The header
+text ``pb/MeV-sr'' is just text.
+
+\subsection{XSi/XSf is not the RC factor}
+\label{sec:pairing}
+
+\begin{warnbox}[Kinematic pairing]
+With \code{COLLISIONAL\_LOSS} on, \code{XSi} and \code{XSf} in the same row are \emph{not} at the same kinematics.
+The measured point at nominal $\nu_0$ is unfolded at the true $\nu=\nu_0-\Delta_S-\Delta_P$. The Born curve is then
+evaluated at $\nu=\nu_0$. So \code{XSf} in row $\nu_0$ is the Born cross section at true $\nu_0$, which comes mostly
+from the measurement taken at nominal $\nu_0+\Delta_S+\Delta_P$ (2.8--3.8~MeV higher). On steep slopes
+XSi/XSf is not the RC factor. At 862~MeV, $\nu_0=15.5$, the file gives XSf/XSi${}=\numpairfile$, while the RC factor of
+that measurement at its own kinematics is \numpairtrue\ (Fig.~\ref{fig:pairing}).
+Use the \code{--details} output of radcor++, which has one row per point at its own kinematics.
+\end{warnbox}
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\linewidth]{figures/pairing.pdf}
+  \caption[Kinematic pairing in the output file]{862~MeV, low-$\nu$ edge. Left: the same data plotted at nominal $\nu_0$ (grey) and at the true $\nu$ used by the
+  code (orange), and the Born result \code{XSf} at true $\nu=\nu_0$ (blue). Right: \code{XSi/XSf} from the output file
+  versus the true RC factor from the details output. They differ wherever the cross section is steep.}
+  \label{fig:pairing}
+\end{figure}
+
+\subsection{Finite-acceptance factor}
+\label{sec:finiteacc}
+
+\code{XSfc} multiplies \code{XSf} by a factor read from QFS tables, one per spectrum
+(\code{GET\_FINITE\_COR}, \U{1547}). The table order (\code{8\_SY, 1\_AR, 2\_JN, 3\_AR, 4\_2T, 5\_JN}) is hard-coded
+and must match the spectrum order. The factor is interpolated with S.~Choi's \code{INTERP} in mode 15, which is cubic
+\emph{with extrapolation}. Table~\ref{tab:acc} compares each table's range with the data. The 5058~MeV table covers only
+$\nu=\numacclo$--$\numacchi$~MeV, and the extrapolated factor reaches \numaccmax\ (Fig.~\ref{fig:finiteacc}; bug B-6).
+
+\begin{table}[htb]
+\centering\small
+\caption{Finite-acceptance tables versus the data range.}
+\label{tab:acc}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Table & $E_0$ [MeV] & table $\nu$ range [MeV] & data $\nu$ range [MeV] \\
+\midrule
+\csname @@input\endcsname figures/acc_table.tex
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\linewidth]{figures/finiteacc.pdf}
+  \caption[Finite-acceptance factor]{\code{XSfc/XSf} in the official 2004 output, one panel per beam energy; the grey
+  band is the $\nu$ range of the acceptance table used. For the five lower energies the tables cover the data (effects of
+  1--15\% at low $\nu$). At 5058~MeV (log scale) the cubic extrapolation outside the table produces factors up to
+  \numaccmax. \code{XSfc} at 5~GeV is meaningless outside $\approx1750$--3150~MeV.}
+  \label{fig:finiteacc}
+\end{figure}
+
+\section{RADIATE mode}
+\label{sec:radiate}
+
+\paragraph{What it is for.} Folding goes in the opposite direction to the normal mode: it starts from a Born
+\emph{model} and predicts what the spectrometer would see (Chapter~\ref{ch:concepts}). Typical uses:
+\begin{itemize}
+  \item compare a theory or a fit with data that have \emph{not} been radiatively corrected;
+  \item compute $\sR^{\text{model}}/\sB^{\text{model}}$ for a model-ratio correction (strategy B);
+  \item test the unfolding: fold a known model, unfold the result, compare (closure, \S\ref{sec:closure}).
+\end{itemize}
+The model must be given in the same format as data (\S\ref{sec:eleinput}), and it needs the same coverage: the tails of
+the folded spectrum still sample the model at lower beam energies.
+
+\paragraph{How.} Setting \code{RADIATE=.TRUE.} and \code{NITT=1}, and giving a single spectrum that contains a Born model,
+is meant to fold the model. With a single spectrum, all lower beam energies come from the scaling extrapolation. The radiated value \code{CRS} is printed to standard output as
+\code{E\_s  nu  W  sigma\_Born  sigma\_rad}. Caveat B-4: the code still overwrites the Born input point by point
+inside the loop. Later points are therefore radiated from a partly ``unfolded'' model, and at 5058~MeV the result is off
+by up to \numbfourmax\% (Fig.~\ref{fig:radbug}). radcor++ with \code{--set radiate=1} folds correctly; only with
+\code{--fortran} (or \code{radiate\_overwrite=1}) does it reproduce the bug.
+
+\section{Where the original routines are in radcor++}
+
+\begin{table}[htb]
+\centering\small
+\caption{Where each piece of the original Fortran lives in radcor++. Variable names: Appendix~\ref{app:names}.}
+\label{tab:codemap}
+\begin{tabular}{@{}p{0.45\linewidth}p{0.5\linewidth}@{}}
+\toprule
+Original Fortran & radcor++ \\
+\midrule
+main loop \U{394--606} & \code{Engine<T>::run} (\code{include/radcor/Engine.h}) \\
+CFACT block \U{494--537} & \code{Engine::softFactor} \\
+\code{FES}, \code{FEP}, \code{phi} & \code{Engine::integrandEs}, \code{integrandEp}, \code{bremsPhi} \\
+\code{FTCS}, \code{TERP} & \code{Engine::bornModel}, \code{interpSpectrum} (binary search kept verbatim) \\
+\code{SIM} & \code{Engine::simpson} \\
+\code{SPENCE} (inline, \U{383--389}) & \code{spenceLegacy} / \code{spenceExact} (\code{dilog} in \code{src/Options.cpp}) \\
+\code{SPLINE}/\code{SPLINT} & \code{splineSecondDerivs}, \code{splineEval} (\code{include/radcor/Interp.h}) \\
+\code{INTERP} (+ \code{PARA}, \code{CUBIC}, \code{NDEG}; U and P variants) & \code{interpPoly} \\
+\code{GET\_W} & \code{invariantMassW} (\code{src/Run.cpp}) \\
+input reading (\U{242--373}) & \code{EleFormat}, \code{PolFormat} (\code{src/Input.cpp}) \\
+\code{RNORME}, hole filling, output & \code{runUnpolT}, \code{runPolT} (\code{src/Run.cpp}) \\
+\code{GET\_FINITE\_COR} & inside \code{runUnpolT} \\
+ROOT output & \code{src/RootIO.cpp} \\
+command line & \code{apps/radcor.cpp} \\
+dead code (\code{V}, \code{WM}, \code{FMIN}, \code{GAMMA}, \code{TAILPL}, \code{TTERP}, plotting, \code{THRESH}, \code{IFF}) & not ported \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Differences of radcor++ with \code{--fortran} that do not affect results: the acceptance files are read only if \code{finite\_acc=1}, while the Fortran
+always reads them. Inconsistent inputs (\code{NE} out of range, polarized configurations with different point lists)
+stop with a message instead of running into undefined behaviour.

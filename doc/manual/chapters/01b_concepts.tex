@@ -1,0 +1,222 @@
+\chapter{Concepts and vocabulary}
+\label{ch:concepts}
+
+This chapter needs no formulas. It explains the vocabulary used in the rest of the manual and answers three
+practical questions: what problem a radiative-correction code solves, what goes in and what comes out, and where
+it sits in an analysis.
+
+\section{Two versions of every cross section}
+
+\begin{description}[leftmargin=1.5em]
+  \item[Born cross section $\sB$.] The cross section you would measure if the electron emitted no photons and lost no
+    energy anywhere: one photon is exchanged with the target, and nothing else happens. This is what theory predicts
+    (structure functions, form factors, resonance models, MAID, \ldots), and it is the number an experiment publishes.
+  \item[Radiated cross section $\sR$.] What the spectrometer actually counts. On its way the electron can emit real
+    photons, both before and after the hard scattering, and it loses energy by ionisation in the target and windows. The
+    spectrometer measures only the beam energy $E$ (known from the accelerator) and the final energy $E'$ (from the
+    spectrometer). An event recorded at $(E,E')$ may really have scattered at a lower incident energy, because a photon
+    was emitted before the vertex, or at a higher scattered energy, because a photon was emitted after it. The
+    measured cross section at $(E,E')$ is therefore a \emph{mixture} of Born cross sections at many kinematics.
+\end{description}
+
+Figure~\ref{fig:concept} shows the difference on real spectra. Radiation does two things:
+\begin{itemize}
+  \item it \textbf{lowers the peaks}: some of the events that belong to the quasi-elastic or $\Delta$ peak are recorded
+    elsewhere, because a photon carried energy away;
+  \item it \textbf{adds radiative tails}: every peak spreads strength towards larger energy loss $\nu=E-E'$. The tails
+    of all the peaks at lower $\nu$ pile up, so the region above the peaks (the dip, the deep-inelastic region) is filled
+    in. At high $\nu$ the measured cross section can be almost twice the Born one.
+\end{itemize}
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\linewidth]{figures/concept.pdf}
+  \caption[What radiation does to a spectrum]{What radiation does to a spectrum (E94-010, $^3$He). The Born cross section is the result of the
+  unfolding described in this manual. Radiation lowers the peaks (blue shading) and moves that strength into tails at
+  higher $\nu$ (orange shading).}
+  \label{fig:concept}
+\end{figure}
+
+\section{Folding and unfolding}
+
+The step from Born to radiated is described by an integral. Writing it schematically,
+\begin{equation*}
+  \sR(E,E') = C(E,E')\,\sB(E,E') \;+\; \int \!dE_1\; K(E,E_1)\,\sB(E_1,E') \;+\; \int\! dE_1'\; K'(E_1',E')\,\sB(E,E_1').
+\end{equation*}
+\begin{itemize}
+  \item The first term is the Born cross section at the \emph{same} kinematics, reduced by a factor $C<1$. It accounts
+    for the events where only very soft photons (or none) were emitted, together with the virtual (loop) corrections.
+  \item The second term collects events where a photon of energy $E-E_1$ was radiated \emph{before} the scattering:
+    the electron scattered at a lower energy $E_1$.
+  \item The third term collects events where a photon of energy $E_1'-E'$ was radiated \emph{after} the scattering:
+    the electron left the vertex with a higher energy $E_1'$.
+\end{itemize}
+The kernels $K$, $K'$ give the probability of emitting such a photon. An integral of this type, a function smeared
+by a kernel, is called a \textbf{convolution}, or a ``folding''. Hence the two directions:
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[font=\small,
+  box/.style={draw=accent, fill=notebg, rounded corners=3pt, align=center, minimum width=38mm, minimum height=14mm, inner sep=4pt},
+  arr/.style={-{Stealth[length=2.6mm]}, very thick}]
+  \node[box] (born) {\textbf{Born} $\sB(E,E')$\\[1pt]\footnotesize theory, publication};
+  \node[box, right=62mm of born] (rad) {\textbf{Radiated} $\sR(E,E')$\\[1pt]\footnotesize what the detector sees};
+  \draw[arr, color=warnfr] ([yshift=3mm]born.east) -- node[above, align=center, text=black]
+    {\textbf{fold} = radiate\\\footnotesize an integral: easy, needs $\sB$ everywhere} ([yshift=3mm]rad.west);
+  \draw[arr, color=accent] ([yshift=-3mm]rad.west) -- node[below, align=center, text=black]
+    {\textbf{unfold} = correct\\\footnotesize inverting the integral: iterative} ([yshift=-3mm]born.east);
+\end{tikzpicture}
+\caption[Folding and unfolding]{Folding (Born $\to$ radiated) is what nature does and what a simulation or a model
+calculation reproduces. Unfolding (radiated $\to$ Born) is what a correction of the data needs.}
+\label{fig:foldunfold}
+\end{figure}
+
+\begin{description}[leftmargin=1.5em]
+  \item[Folding (radiating).] Start from a Born cross section and compute the radiated one. It is a direct
+    calculation, but it needs $\sB$ at every kinematics the integrals visit, so in practice it needs a
+    \emph{model} of $\sB$.
+  \item[Unfolding (correcting).] Start from the measured (radiated) cross section and recover the Born one. The
+    unknown $\sB$ appears both outside and inside the integrals, so the equation has to be solved, which radcor++ does
+    by iteration (Chapter~\ref{ch:algorithm}).
+  \item[RC factor.] The ratio $\sR/\sB$ at a point (some authors use the inverse). It is not a constant:
+    Fig.~\ref{fig:rcfactor} shows it ranging from 0.4 under the peaks to 2 in the tails.
+\end{description}
+
+\section{Two ways to correct data}
+
+Every radiative correction of inclusive data has to face the same difficulty: the integrals need the Born cross
+section at kinematics that were \emph{not} measured. For a point at $(E,E')$ they need lower incident energies
+$E_1<E$ at the same $E'$, and higher scattered energies $E_1'>E'$ at the same $E$
+(Fig.~\ref{fig:kinematics}). There are two strategies.
+
+\paragraph{A. Data-driven unfolding.} Use the data themselves as the model. If spectra exist at
+several beam energies at the same angle, the missing kinematics can be interpolated between them. Start with
+$\sB\approx\sR$, compute the integrals, correct, recompute the integrals with the corrected spectra, and repeat until
+nothing changes. This is the method of Mo and Tsai~\cite{MT}, \S IV.
+\begin{itemize}
+  \item[$+$] No physics model is needed: the result is driven by the data.
+  \item[$-$] It needs good coverage: several beam energies at one angle, and spectra that start low enough in $\nu$. Where
+    the coverage is missing, a model has to fill in (Chapter~\ref{ch:recipe}).
+  \item[$-$] Statistical fluctuations of the data enter the correction.
+\end{itemize}
+
+\paragraph{B. Model ratio.} Take a model of $\sB$ (a fit or a theory), fold it with a radiating code to obtain
+$\sR^{\text{model}}$, and correct the data point by point:
+\[
+  \sB^{\text{data}} = \sigma_{\text{meas}}\times\frac{\sB^{\text{model}}}{\sR^{\text{model}}} .
+\]
+\begin{itemize}
+  \item[$+$] It works with a single beam energy and any coverage.
+  \item[$-$] The result depends on the model. It is usually iterated: refit the model to the corrected data, fold
+    again, correct again.
+\end{itemize}
+radcor++ does both, and the recipe of Chapter~\ref{ch:recipe} combines them: data where you measured, a model
+tuned to the data elsewhere, with the model-ratio result as a cross-check. A Monte Carlo such as SIMC is a variant of B: it radiates events generated from a model, and the data are compared
+with, or corrected by, the simulation.
+
+\section{What radcor++ does, and what goes in and out}
+\label{sec:concepts-input}
+
+\begin{table}[htb]
+\centering\small
+\caption{The two modes of radcor++.}
+\label{tab:modes}
+\begin{tabularx}{\linewidth}{@{}p{0.17\linewidth}XX@{}}
+\toprule
+& \textbf{Unfolding (default)} & \textbf{Folding (\code{radiate=1})} \\
+\midrule
+Purpose & correct measured data for radiation & radiate a Born model, e.g.\ to compare it with uncorrected data or to obtain $\sR^{\text{model}}$ for the model ratio \\
+Input & measured cross sections $d^2\sigma/d\Omega dE'$ at \emph{one angle}; per point $\nu$, $\sigma$, stat.\ and syst.\ errors; material before/after the vertex in radiation lengths & a Born model in the same format \\
+Output & Born cross section at the same points, with errors, RC factor and every term of the calculation & radiated model at the same points \\
+\bottomrule
+\end{tabularx}
+\end{table}
+The files, column by column, and a complete example run are in Chapter~\ref{ch:files}.
+
+\paragraph{What ``measured cross section'' must mean for the input.} The input is a cross section, not a count rate.
+Everything \emph{except radiation} must already be corrected: detector and trigger efficiencies, dead time, acceptance,
+target density, background (e.g.\ pair-symmetric $e^+e^-$), target-cell walls if they are subtracted. What must still be
+inside is the radiation, internal and external. Two further points:
+\begin{itemize}
+  \item \textbf{The elastic radiative tail is not handled by radcor++.} The elastic peak has a tail extending over the
+    whole spectrum. It must be calculated from form factors and subtracted beforehand, or it stays in the ``Born''
+    result.
+  \item \textbf{Units are free.} The calculation is linear in the cross section, so the output has the units of the
+    input.
+\end{itemize}
+
+\paragraph{Model spectra as input.} A spectrum in the input does not have to be data. When the data do not cover the
+lower beam energies that the integrals need, model spectra stand in for them. Chapter~\ref{ch:recipe} explains how
+to make them (radiated, tuned to the data) and how much the result then depends on the model.
+
+\section{Where it fits in an analysis}
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[font=\footnotesize, node distance=4mm,
+  st/.style={draw=ink2, fill=white, rounded corners=2pt, align=center, text width=24mm, minimum height=11mm, inner sep=2pt},
+  hl/.style={st, draw=accent, fill=notebg, thick},
+  arr/.style={-{Stealth[length=2mm]}, ink2, thick}]
+  \node[st] (a) {raw counts per $(E,E')$ bin};
+  \node[st, right=of a] (b) {efficiencies, dead time, acceptance, density};
+  \node[st, right=of b] (c) {measured $\sigma$ \\(still radiated)};
+  \node[st, right=of c] (d) {subtract elastic radiative tail};
+  \node[hl, right=of d] (e) {\textbf{radcor++}\\ unfolding};
+  \node[st, below=8mm of e] (f) {Born $\sigma$\\$\to$ physics};
+  \foreach \x/\y in {a/b, b/c, c/d, d/e, e/f} \draw[arr] (\x) -- (\y);
+\end{tikzpicture}
+\caption[Place of the radiative correction in an analysis]{Place of the radiative correction in an inclusive-cross-section analysis
+The steps before radcor++ are the experiment's responsibility; radcor++ does not check them.}
+\label{fig:chain}
+\end{figure}
+
+\section{Glossary}
+\label{sec:glossary}
+
+\begin{description}[leftmargin=1.5em, itemsep=3pt]
+  \item[$E$, $E_s$, $E_0$] Incident electron energy. $E_0$ is the nominal beam energy; $E_s$ is the energy at the
+    vertex used in the formulas (the subscript $s$ is Mo--Tsai's notation).
+  \item[$E'$, $E_p$] Scattered electron energy ($p$ for ``prime'').
+  \item[$\nu$] Energy transfer $E-E'$. Spectra in the input are given as functions of $\nu$.
+  \item[$Q^2$] Four-momentum transfer squared, $4EE'\sin^2(\theta/2)$ (electron mass neglected).
+  \item[$W$] Invariant mass of the hadronic final state; used only in printouts.
+  \item[Internal radiation] Photon emission at the scattering vertex itself, in the field of the nucleus that is hit,
+    together with the vertex and vacuum-polarisation loops. It is present even for an infinitely thin target.
+  \item[External radiation] Bremsstrahlung in the field of \emph{other} atoms of the target and windows, before or after
+    the scattering. It grows with the material thickness.
+  \item[Radiation length $X_0$] The thickness of material over which an electron loses, on average, a fraction $1-1/e$
+    of its energy by bremsstrahlung. Thicknesses in the input are fractions of $X_0$ (``r.l.'').
+  \item[$t_b$, $t_a$] Material before and after the vertex, in radiation lengths (\code{t\_before}, \code{t\_after}).
+  \item[Equivalent radiator $t_r$] Internal radiation expressed as if it were a piece of material of thickness $t_r$
+    placed before and after the vertex (about 0.02--0.025 r.l.\ for E94-010). It lets one formula treat internal and
+    external radiation together.
+  \item[Ionisation (straggling)] Energy loss to atomic electrons. The average part is the ``collisional loss''; its
+    fluctuation (Landau straggling) appears in the kernels through the parameter $\xi$.
+  \item[Collisional loss shift] The most probable ionisation loss before ($\Delta_S$) and after ($\Delta_P$) the vertex. With
+    it, the electron at the vertex has $E_s=E_0-\Delta_S$, and the spectrometer sees $E'=E_p-\Delta_P$.
+  \item[Soft and hard photons; $\Delta$ (\code{delta})] Photons below an energy $\Delta$ are ``soft'': their effect is
+    summed analytically into the soft factor $C$. Photons above $\Delta$ are ``hard'' and are integrated numerically in the
+    tails. $\Delta$ is a technical parameter: a correct result does not depend on it, and checking this is a standard test.
+  \item[Soft factor $C$ (\code{soft}; original: CFACT)] The factor multiplying the Born cross section at the same kinematics (the $C$ above): vertex,
+    vacuum-polarisation and soft-photon effects together. With $\Delta=10$~MeV it is about 0.4--0.6.
+  \item[Tails (\code{tail\_Es}, \code{tail\_Ep}; original: BBB, CCC)] The two tail integrals: before the vertex (over
+    $E_s'$) and after it (over $E_p'$). Appendix~\ref{app:names} maps every name of the original Fortran to radcor++.
+  \item[Peaking approximation] Bremsstrahlung photons are emitted almost exactly along the incoming or outgoing
+    electron. Assuming they are \emph{exactly} collinear reduces a three-dimensional photon integral to the two
+    one-dimensional strips above. This is the main approximation of the formula used here.
+  \item[Model] The current estimate of $\sB$ at kinematics that were not measured, built by interpolating between the
+    measured spectra (or from model spectra).
+  \item[Iteration (\code{nitt})] One pass recomputes the tails with the current model and corrects every point.
+    \code{nitt} passes are made (default 10); 5 are enough for E94-010.
+  \item[Mott cross section] Scattering off a point charge. The code stores $\sigma/\sigma_{\text{Mott}}$, which varies
+    slowly with energy, so interpolating it between beam energies is more accurate than interpolating $\sigma$ itself.
+  \item[Finite-acceptance correction] An E94-010-specific factor (option \code{finite\_acc}), not a radiative correction. The tables
+    (\code{input/*\_qfs\_finite\_acceptance.out}, made with the QFS model, 25 Jun 2004) contain $\nu$, two QFS cross
+    sections and their ratio, and the Born result is multiplied by the ratio. Presumably this is the cross section at the
+    central kinematics divided by the cross section averaged over the spectrometer acceptance \tagP. The files do not say
+    which column is which \tagU.
+  \item[Closure test] Fold a known Born cross section, unfold the result, and check that the original comes back. It
+    tests the numerics, not the physics of the kernel.
+  \item[Parity] radcor++ with \code{--fortran} gives the same numbers as the original Fortran on the same input; here,
+    byte-identical output files.
+\end{description}

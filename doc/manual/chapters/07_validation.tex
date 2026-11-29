@@ -1,0 +1,225 @@
+\chapter{Validation}
+\label{ch:validation}
+
+This chapter answers three questions: does radcor++ reproduce the original Fortran exactly (parity); is the
+calculation numerically sound (precision, convergence, $\Delta$ independence, closure); and does it agree with an
+independent code (\S\ref{sec:externals})?
+
+Every plot in this chapter is produced by the scripts \code{make\_runs.sh} and \code{make\_plots.py} distributed with the
+manual sources (\S\ref{sec:reproduce}).
+Runs called ``clean'' use \code{--fortran --precision double --set legacy=0}: the E94-010 settings of the original
+(collisional loss and acceptance factor on) in double precision with its defects fixed, so that they can be compared
+point by point with the original.
+
+\section{Parity with the original Fortran}
+\label{sec:parity}
+
+\begin{table}[htb]
+\centering\small
+\caption{Parity tests (2026-11-21). The Fortran programs U and P were built with gfortran 16.2 as in
+Chapter~\ref{ch:fortran}; their outputs are the files \code{data/e94010/*/expected/} of radcor++.}
+\label{tab:parity}
+\begin{tabularx}{\linewidth}{@{}Xl@{}}
+\toprule
+Test & Result \\
+\midrule
+\code{radcor --fortran} vs Fortran, unpolarized E94-010 input & \textbf{byte-identical} (1025 output rows) \\
+\code{radcor --fortran} vs Fortran, polarized example & \textbf{byte-identical} (1317 rows) \\
+Fortran (shipped) vs shipped \code{ds.rc3.safe} & identical to the last printed digit (29 data rows) \\
+Fortran (shipped) vs the official 2004 output file & \numoffn\ common rows; \numofffrac\% within 0.06\%; max \numoffmax\% \\
+\code{ctest} (\code{tests/run\_parity.sh}) & passes \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The 2004 official file was \emph{not} produced by the shipped (Feb.~2005) code \tagE:
+\begin{itemize}
+  \item its header has a date and a $\theta$ line that the shipped code does not write;
+  \item the 862~MeV block has one row fewer;
+  \item a comment in the code (\U{470--474}) says the \code{EJSZ} cap must be restored to reproduce it.
+\end{itemize}
+The differences (Fig.~\ref{fig:official}) are at most 1\% and are concentrated at 862 and 1717~MeV. They are
+consistent with a slightly different code state. No attempt was made to reconstruct it, because no regression target was
+requested.
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\linewidth]{figures/official.pdf}
+  \caption[Shipped code vs official 2004 file]{Shipped Fortran (= \code{radcor --fortran}) versus the official 2004 file, \code{XSf},
+  one panel per beam energy. Each dot is one output row.}
+  \label{fig:official}
+\end{figure}
+
+\section{Floating-point precision}
+\label{sec:validation-precision}
+The Fortran runs in \code{REAL*4}. Recomputing with the same algorithm in double precision changes \code{XSf} by up to
+\numprecmax\% (Fig.~\ref{fig:precision}), typically $\le0.15\%$. The
+difference is point-to-point noise, largest at 862 and 1717~MeV, not a systematic shift. Single precision is therefore a visible noise source,
+comparable to some of the bugs below. Use \code{--precision double} for any new result.
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\linewidth]{figures/precision.pdf}
+  \caption[Single vs double precision]{Single (= Fortran) versus double precision, legacy settings, one panel per beam
+  energy: up to \numprecmax\%.}
+  \label{fig:precision}
+\end{figure}
+
+\section{Numerical convergence}
+\label{sec:numerics}
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=0.75\linewidth]{figures/numerics.pdf}
+  \caption[Iteration convergence]{Maximum change of the Born result of each spectrum after $n$ passes, relative to 20
+  passes (values below $10^{-7}$ not shown). The 862~MeV spectrum is exact after one pass and does not appear beyond $n=1$.}
+  \label{fig:numerics}
+\end{figure}
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\linewidth]{figures/simpson.pdf}
+  \caption[Simpson integration convergence]{Change of the Born result when the Simpson integration uses 5$\times$ more
+  steps and a 4$\times$ smaller maximum step (\code{simpson\_min=400 simpson\_step=0.25} versus 80 and 1~MeV): at most \numsimpsonmax\%.}
+  \label{fig:simpson}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Iterations.} The maximum change is \numitthree\% after 3 passes and \numitfive\% after 5, and the
+    result is unchanged at 10. The lowest spectrum is exact after one pass (\S\ref{ch:algorithm}).
+  \item \textbf{Simpson integration.} Once B-2 is fixed (\code{DEL} stays at 1~MeV), the integrals are converged to
+    $\le\numsimpsonmax\%$ (Fig.~\ref{fig:simpson}). With B-2 present the step is 10~MeV, and the change reaches 2\% (\S\ref{sec:B2}).
+\end{itemize}
+
+\section{Dependence on the soft-photon cut \texorpdfstring{$\Delta$}{Delta}}
+\label{sec:cute}
+
+Physically the result must not depend on $\Delta$ (\code{CUTE}): moving it shifts strength between the soft factor and the
+tails. Figure~\ref{fig:cutepoint} shows this for one mid-spectrum point: the three terms change by tens of percent
+between $\Delta=5$ and 20~MeV, but the Born result moves by only \numcutepoint\%.
+
+Over the whole data set it does not hold everywhere (Fig.~\ref{fig:cute}). Relative to $\Delta=10$~MeV:
+\begin{center}\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+& median $|\delta|$ & 95th percentile, excluding first 3 points & max, first 3 points \\
+\midrule
+$\Delta=5$ MeV & \numcutefivemed\% & \numcutefiverest\% & \numcutefivefirst\% \\
+$\Delta=15$ MeV & \numcuteonefivemed\% & \numcuteonefiverest\% & \numcuteonefivefirst\% \\
+$\Delta=20$ MeV & \numcutetwozeromed\% & \numcutetwozerorest\% & \numcutetwozerofirst\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+The large values at the beginning of each spectrum come from the model edge (\S\ref{sec:edge}) \tagE: there
+\code{BBB}${}={}$\code{CCC}${}=0$, so nothing compensates the $\Delta$ dependence of CFACT. The scatter in the middle
+of the spectra comes from the point-to-point noise of the model, which the tails integrate differently for different
+$\Delta$.
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\linewidth]{figures/cute.pdf}
+  \caption[$\Delta$ dependence]{Change of the Born result for $\Delta=5$, 15 and 20~MeV relative to $\Delta=10$~MeV, one
+  panel per beam energy. Points outside the vertical range are drawn as triangles on the frame; the title gives the
+  largest of them.}
+  \label{fig:cute}
+\end{figure}
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=0.68\linewidth]{figures/cute_point.pdf}
+  \caption[$\Delta$ dependence of one point]{The three terms of Eq.~(\ref{eq:stein}) as fractions of the measured cross
+  section, and the Born result relative to $\Delta=10$~MeV, versus $\Delta$ for one mid-spectrum point. The terms move by
+  tens of percent; their sum, and hence the Born result, does not.}
+  \label{fig:cutepoint}
+\end{figure}
+
+\section{Closure: radiate, then unfold}
+\label{sec:closure}
+
+Procedure:
+\begin{enumerate}
+  \item take the clean Born result $\sB$ (no collisional shift, no acceptance factor);
+  \item fold it with the same kernel (\code{radiate=1}, \code{radiate\_overwrite=0});
+  \item unfold the folded spectra again.
+\end{enumerate}
+Result: median deviation \numclosmed\%, maximum \numclosmax\% (Fig.~\ref{fig:closure}).
+
+The maximum sits on the first one or two points of each spectrum. Its cause is established \tagE. In unfolding,
+the Born value at a point is computed directly. In folding, the soft term uses the model value \emph{interpolated} by
+\code{TERP} at the same point. On the first two intervals \code{TERP} adds $10^{-5}$ to the denominator. Relative to the
+point spacing in $\nu/E$ this is $10^{-5}/0.00116=0.86\%$ at 862~MeV and $10^{-5}/0.0099=0.10\%$ at 5058~MeV, which is
+exactly the size of the residuals. The same bias enters the tail integrals of the normal unfolding near each
+spectrum's start. It is not yet switchable.
+
+\begin{notebox}[What closure does and does not test]
+Closure with the same kernel tests the numerics of the unfolding: iteration, interpolation and integration. It does
+\emph{not} test whether the kernel (Stein A82 in peaking approximation) is right. Slifer's validation plots
+(note~\cite{Slifer}, Figs.~4--9) are of this kind too. A physics validation needs an independent calculation
+(e.g.\ the exact [MT] formulas or a modern code) or data.
+\end{notebox}
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\linewidth]{figures/closure.pdf}
+  \caption[Closure test]{Closure: unfold(radiate($\sB$))$/\sB-1$ with the same kernel (\code{legacy=0}), one panel per
+  beam energy. The residual sits on the first points of each spectrum (\code{TERP} offset).}
+  \label{fig:closure}
+\end{figure}
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=0.68\linewidth]{figures/radbug.pdf}
+  \caption[RADIATE bug B-4]{Radiated cross section at 5058~MeV with the original's \code{RADIATE} behaviour (B-4) versus a
+  clean folding of the same Born input.}
+  \label{fig:radbug}
+\end{figure}
+
+\section{Comparison with an independent code}
+\label{sec:externals}
+
+The closure test cannot tell whether the radiating formula is right. As a first independent check, radcor++ was
+compared with \code{rc-externals}, the inclusive radiative-correction code of Jefferson Lab Hall~C (a descendant of
+the SLAC E140 code of S.~Dasu, maintained by P.~Bosted and others). That code folds only: it radiates its built-in
+Born model and returns, separately, the radiated elastic tail, the radiated quasi-elastic part and the radiated
+inelastic part. Its internal radiation uses the equivalent-radiator method as radcor++ does; its external radiation is
+integrated over the position of the vertex in the target.
+
+\paragraph{Setup.} $^3$He at $15.5^\circ$, the six E94-010 beam energies, 60 points per spectrum from $x=3$ to the end
+of the E94-010 range. \code{rc-externals} computes the Born cross section from its Bosted--Mamyan model and radiates it
+with the E94-010 material placed before and after a negligibly thin target; its radiated elastic tail is left out,
+because radcor++ has none. radcor++ (default settings)
+radiates the same Born cross section with the same material. Unfolding is tested by giving radcor++ the
+\code{rc-externals} radiated spectra and comparing with the \code{rc-externals} Born cross section.
+
+\begin{table}[htb]
+\centering\small
+\caption{radcor++ radiated over \code{rc-externals} radiated, minus one: median over each spectrum, in \%. The first one
+to three points of each spectrum are dominated by the edge of radcor++'s model (zero below the first point) and differ
+by 10--40\%.}
+\label{tab:externals}
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+$E_0$ [MeV] & $t_a$ [r.l.] & internal only & internal + external \\
+\midrule
+862    & 0.042 & $-2.2$ & $-1.7$ \\
+1716.9 & 0.075 & $+0.8$ & $+3.9$ \\
+2580.5 & 0.037 & $+0.6$ & $+2.4$ \\
+3381.8 & 0.075 & $+0.2$ & $+2.6$ \\
+4238.6 & 0.042 & $+0.2$ & $+1.6$ \\
+5058.2 & 0.037 & $+0.1$ & $+1.6$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Results} (Table~\ref{tab:externals}).
+\begin{itemize}
+  \item \textbf{Internal radiation agrees within 1\%} above 1.7~GeV (2\% at 862~MeV).
+  \item \textbf{With the material in place radcor++ is 1.5--4\% higher}, more where the material after the target is
+    thicker. Unfolding the \code{rc-externals} spectra gives Born cross sections lower by the same amounts, so the
+    difference is in the radiating formula, not in the unfolding.
+  \item The difference is \emph{not} explained by the ionisation term (computing $\xi$ for helium, for aluminium, or
+    switching it off moves it by less than 0.5\%), by $b$ ($4/3$ to 1.40: less than 0.5\%), or by the $\nu$ spacing (a
+    denser grid changes it little). Its cause is not yet known, and it is not known which code is closer to the truth.
+    Until it is understood, 1.5--4\% should be quoted as a systematic error of the external part of the radiative
+    correction.
+\end{itemize}

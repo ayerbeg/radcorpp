@@ -1,0 +1,274 @@
+\chapter{The \code{radcor} program: options, outputs, library}
+\label{ch:cpp}
+
+\section{Defaults and the \code{--fortran} mode}
+
+\begin{itemize}
+  \item \textbf{The defaults are the recommended physics settings}: double precision, every known defect of the
+    original Fortran fixed (Chapter~\ref{ch:issues}), and none of the corrections specific to E94-010 (collisional-loss
+    shift, finite-acceptance tables). They need no options.
+  \item \textbf{\code{--fortran} reproduces the original program exactly}: single precision (\code{REAL*4} emulated:
+    integer powers by the same square-and-multiply algorithm as libgcc, no fused multiply-add), its defects, and for the
+    unpolarized program the E94-010 collisional losses and acceptance tables. The output is then byte-identical to the
+    Fortran's (\S\ref{sec:parity}). \code{--set} options are applied after it, so a single defect can be switched off
+    on top of it: this is how its size is measured.
+  \item \textbf{Every parameter is a run-time option} (\code{--set key=value}, Table~\ref{tab:options}).
+  \item \textbf{Transparency.} \code{--details} and \code{--root} write every term of Eq.~(\ref{eq:stein}) for every point,
+    at the kinematics actually used, together with all settings.
+  \item ROOT is optional. Without it, everything except \code{--root} and the ROOT input format works.
+\end{itemize}
+
+\paragraph{Why keep an exact reproduction of the original?} A translation can only be trusted if it is shown to compute
+the same thing as the original. The proof is an exact comparison on the same input, which requires reproducing the
+original's defects too. Once the two agree to the last digit, each fix is a clean, attributable difference
+(Chapter~\ref{ch:issues}).
+
+\section{Building and testing}
+\begin{shell}
+# in the top directory of radcor++
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release   # -DRADCOR_WITH_ROOT=OFF to skip ROOT
+cmake --build build -j8
+ctest --test-dir build                            # the four tests below
+\end{shell}
+The tests: \code{parity\_fortran} (with \code{--fortran}, the output is byte-identical to that of the original
+Fortran, stored in \code{data/e94010});
+\code{input\_formats} (lossless conversions between the four input formats, every format giving the same output,
+validation rejecting unsorted input); \code{python\_interface} (Python run identical to the command line);
+\code{fortran\_rebuild} (only if gfortran is found: builds the Fortran from \code{fortran/}, checks it reproduces the
+expected outputs and that radcor++ reproduces it).
+
+Requirements: a C++17 compiler (g++ 16.2 tested), CMake $\ge3.16$, and optionally ROOT (Tree, RIO; 6.40 tested).
+\code{-ffp-contract=off} is set on purpose: the exact reproduction of the original needs IEEE operations without fused
+multiply-add.
+
+\Needspace{12\baselineskip}
+\section{Contents of the distribution}
+\label{sec:cpp-layout}
+\begin{plaintext}
+README.md                  build, run, layout
+CMakeLists.txt
+apps/radcor.cpp            command-line front end
+include/radcor/Engine.h    the unfolding engine: radiating formula, Born model, iteration
+include/radcor/Options.h   every switch and parameter, with its default
+include/radcor/Interp.h    spline and polynomial interpolation (output stage)
+include/radcor/Input.h     RunInput (the input, format-free), InputFormat, validate
+include/radcor/Run.h       drivers: RunInput -> engine -> outputs
+src/Input.cpp              formats csv, ele, pol; validation
+src/Run.cpp                the two drivers (unpolarized, polarized), details writer
+src/Options.cpp            --set parsing, settings text, dilogarithm
+src/RootIO.cpp             ROOT: details tree, format root; src/Details.h: the details record
+python/radcor.py           Python interface (arrays in, details table out)
+python/radcor_recipe.py    the procedure of Chapter 3 (data + model -> Born with errors)
+fortran/                   the original Fortran sources (Whitney, U, P), Makefile, README
+data/e94010/unpol/         E94-010 input, acceptance tables, expected output of the original
+data/e94010/pol/           polarized input, expected output of the original
+examples/                  recipe/, mini/, read_details.py, plot_rc.C, engine_from_csv.cpp, python_unfold.py
+tests/                     the ctest tests (parity, formats, Python, Fortran rebuild)
+doc/radcor_manual.pdf      this manual; doc/manual/: its sources (Appendix A)
+doc/slifer_newcodes.pdf    Slifer's description of his changes
+\end{plaintext}
+Every function and class in the sources starts with a short comment saying what it computes; names and line
+numbers of the original Fortran are given where the code implements a specific block of it. The \code{expected/} folders also hold the
+result files distributed with the original Fortran in 2004--2005 (\S\ref{sec:parity}).
+
+\section{Command line}
+\begin{shell}
+radcor unpol|pol [--dir D] [--input F] [--data F] [--format csv|root|ele|pol]
+                 [--out F] [--details F] [--root F]
+                 [--precision double|float] [--fortran] [--set key=value ...] [-q]
+radcor check   unpol|pol [--dir D] [--input F] [--data F] [--format X]
+radcor convert unpol|pol [--dir D] [--input F] [--data F] [--format X]
+                         --to F [--to-data F] [--to-format X]
+\end{shell}
+\code{check} reads an input, prints one line per spectrum and lists every problem found by the validation
+(\S\ref{sec:files-formats}); exit code 0 if the input is usable, 3 if not. \code{convert} writes the input in another
+format; the conversions are lossless.
+\begin{table}[H]
+\centering\small
+\caption{Command-line options.}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+\code{unpol} / \code{pol} & unpolarized cross sections / polarized cross-section differences (Chapter~\ref{ch:polarized}) \\
+\code{--dir D} & directory for relative file names (default: current directory) \\
+\code{--input F}, \code{--data F}, \code{--out F} & override file names (relative to \code{--dir}) \\
+\code{--format X} & input format \code{csv}, \code{root}, \code{ele}, \code{pol}; default from the file name
+  (\code{.csv}, \code{.root}, otherwise the original Fortran format) \\
+\code{--details F} & per-point text table (\S\ref{sec:details}) \\
+\code{--root F} & the same as a ROOT \code{TTree radcor} \\
+\code{--precision} & \code{double} (default) or \code{float} (as the original) \\
+\code{--fortran} & reproduce the original Fortran exactly (see above) \\
+\code{--set k=v} & any key of Table~\ref{tab:options}; repeatable \\
+\code{-q} & quiet \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[htb]
+\centering\small
+\caption{\code{--set} keys. Defaults are given as unpolarized / polarized; the last column gives the value with
+\code{--fortran} where it differs. Keys in parentheses are aliases named after the variables of the original.}
+\label{tab:options}
+\begin{tabularx}{\linewidth}{@{}lllX@{}}
+\toprule
+Key & Default & \code{--fortran} & Meaning (origin in the original Fortran) \\
+\midrule
+\code{internal}, \code{external} & 1, 1 & & internal / external radiation (\U{151--152}) \\
+\code{delta} (\code{cute}) & 10 & & soft-photon cut $\Delta$ [MeV] (\code{CUTE}, \U{167}) \\
+\code{simpson\_min} (\code{num}) & 80 & & Simpson: minimum number of intervals (\code{NUM}, \U{165}) \\
+\code{simpson\_step} (\code{del}) & 1 & & Simpson: maximum step [MeV] (\code{DEL}, \U{166}) \\
+\code{nitt} & from input & & number of passes (input default 10) \\
+\code{amass} & 931.494 / 938.272 & & MeV per mass unit for $M_T=A\times$\code{amass} \\
+\code{b} & 4/3 & & radiation constant (\U{495}; Stein A45: 1.357) \\
+\code{radiate} & 0 & & fold instead of unfold (\U{158}) \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Experiment-specific corrections (E94-010)}} \\
+\code{collisional\_loss} & 0 & 1 / 0 & collisional-loss shift (\U{155}) \\
+\code{deltas}, \code{deltap} & empty & E94-010 & comma-separated losses per spectrum, MeV (\U{125--126}) \\
+\code{finite\_acc} & 0 & 1 / 0 & finite-acceptance factor (\U{156}) \\
+\code{acc\_cells} & empty & \code{8\_SY,\ldots} & acceptance tables, in spectrum order (\U{1553}) \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Defects of the original (1 = reproduce it)}} \\
+\code{spence\_legacy} & 0 & 1 & B-1: $\mathrm{Li}_2(\sin^2\frac\theta2)$ instead of $\Phi(\cos^2\frac\theta2)$ \\
+\code{del\_overwrite} & 0 & 1 & B-2: Simpson step \code{DEL} := \code{CUTE} after the first point \\
+\code{spline\_bug}, \code{spline\_y2zero} & 0, 0 & 1, 0 & B-3: \code{Y2(I-2)} in the spline; value read for \code{Y2(0)} \\
+\code{radiate\_overwrite} & 0 & 1 & B-4: folding overwrites its own input \\
+\code{tbta\_lag} & 0 & 1 & B-9: integrals of a point use the previous point's $t_b$, $t_a$ \\
+\code{ejsz\_cap} & 0 & 0 & Whitney's 3~MeV cap on the upper $\Ep'$ limit (commented out in U) \\
+\code{legacy} & --- & & \code{legacy=1} switches on B-1, B-2, B-3, B-4 and B-9 together; \code{legacy=0} off \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Examples}
+
+\paragraph{A normal run.} No options are needed:
+\begin{shell}
+radcor unpol --input mydata.csv --details details.txt --root details.root
+\end{shell}
+The first lines printed state every setting (the same text is stored in the details and ROOT files):
+\begin{plaintext}
+radcor unpol (double)
+  internal=1 external=1 collisional_loss=0 finite_acc=0 radiate=0 delta=10 simpson_min=80 simpson_step=1
+  amass=931.494 b=1.33333
+  legacy: del_overwrite=0 spence_legacy=0 ejsz_cap=0 spline_bug=0 tbta_lag=0 radiate_overwrite=0
+\end{plaintext}
+
+\paragraph{Stability scan.} A correct result does not depend on $\Delta$ or on the Simpson settings; checking it is the
+minimum test for any new data set (\S\ref{sec:cute}):
+\begin{shell}
+for c in 5 10 15 20; do
+  radcor unpol --input mydata.csv --set delta=$c --out cute$c.dat --details cute$c.det -q
+done
+\end{shell}
+
+\paragraph{Folding a model (radiating a Born cross section).} With the Born model in \code{born.csv}:
+\begin{shell}
+radcor unpol --input born.csv --set radiate=1 --set nitt=1 --details folded.txt
+\end{shell}
+The \code{rad\_model} column of \code{folded.txt} is the radiated model for every spectrum. Spectra below the highest
+one are folded too, provided the input contains Born values for all of them.
+
+\paragraph{Reproduce the original Fortran exactly.} Run on the E94-010 input and compare with the stored output of
+the original:
+\begin{shell}
+radcor unpol --fortran --dir data/e94010/unpol --out e94010.dat
+cd data/e94010/unpol && cmp e94010.dat expected/E94010_xs_unfolded.dat && echo identical
+\end{shell}
+(\code{--out} is relative to \code{--dir}.) With \code{--fortran --set spence\_legacy=0} one defect is switched off on
+top of the original; Chapter~\ref{ch:issues} measures each one this way.
+
+\section{The details output}
+\label{sec:details}
+
+\code{--details} writes one row per point (all points, including the last of each spectrum), at the kinematics
+actually used in the calculation. The run settings are written at the top as comment lines starting with \code{\#!}.
+A complete example is in \S\ref{sec:files-example}.
+\begin{table}[htb]
+\centering\small
+\caption{Columns of the details output and branches of the ROOT tree. Last column: the name in the original Fortran.}
+\label{tab:details}
+\begin{tabularx}{\linewidth}{@{}ll>{\raggedright\arraybackslash}Xl@{}}
+\toprule
+Text column & ROOT branch & Meaning & Original \\
+\midrule
+\code{spec}, \code{conf}, \code{pt} & \code{spectrum}, \code{config}, \code{point} & indices (\code{conf}: polarized configuration, 1 for unpolarized) & \code{I}, \code{ICONF}, \code{J} \\
+\code{E0} & \code{e0} & nominal beam energy & \code{ES0} \\
+\code{Es}, \code{Ep}, \code{nu} & \code{es}, \code{ep}, \code{nu} & kinematics used (after the collisional shift) & \code{EI}, \code{EF} \\
+\code{xs\_in} & \code{xs\_in} & measured cross section ($\times$\code{RNORME}) & \code{WMOTT*AR} \\
+\code{tail\_Es} & \code{tail\_es} & $\Es'$ tail integral, Eq.~(\ref{eq:tails}) & \code{BBB} \\
+\code{tail\_Ep} & \code{tail\_ep} & $\Ep'$ tail integral & \code{CCC} \\
+\code{soft} & \code{soft\_factor} & soft + virtual factor, Eq.~(\ref{eq:cfact}) & \code{CFACT} \\
+\code{rad\_model} & \code{rad\_model} & radiated model: \code{soft}$\,\cdot\,\sigma_{\text{model}}$ + \code{tail\_Es} + \code{tail\_Ep} & \code{CRS} \\
+\code{xs\_born} & \code{xs\_born} & unfolded Born cross section, last pass & \code{WMOTT*AT} \\
+\code{prev} & \code{xs\_born\_prev} & Born of pass \code{NITT}$-1$ (convergence check) & --- \\
+\code{RC} & \code{rc} & \code{xs\_in/xs\_born} & --- \\
+\code{stat}, \code{syst} & \code{stat}, \code{syst} & errors of \code{xs\_born}. Unpolarized: the formulas of
+  Table~\ref{tab:outcols} at these kinematics; \code{stat} keeps the relative error of the input (B-10;
+  \code{radcor\_recipe} returns the correct one). Polarized: the input error, copied, and 0 &
+  \code{STAT}, \code{SYST} \\
+\code{acc} & \code{acc\_factor} & finite-acceptance factor at this $\nu$ (1 if \code{finite\_acc=0});
+  \code{xs\_born}$\,\cdot\,$\code{acc} corresponds to \code{XSfc} & \code{FIN\_COR} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+The ROOT file also contains a \code{TNamed} called \code{settings} with the run settings;
+\code{f.Get("settings")->Print()} shows them.
+
+With the E94-010 collisional shift on, the main output and the details place each value differently. The main output gives the
+Born value at the \emph{nominal} $\nu$ of each input row, read back with the spline. The details give it at the $\nu$
+actually used for that row, and \code{stat}, \code{syst} and \code{acc} follow the same kinematics. Without the shift
+the two agree to the printed precision (checked: $\le5\times10^{-4}$ relative, the rounding of the four-digit output).
+
+\paragraph{Reading it from Python} (\code{examples/read\_details.py}):
+\lstinputlisting[language=Python]{examples/read_details.py}
+Output on the E94-010 input (\code{--fortran --precision double --set legacy=0}, i.e.\ with the E94-010
+corrections):
+\begin{plaintext}
+E0=  862.0 MeV  points= 405  RC=[0.625,2.087]  mean tail fraction=0.418
+E0= 1716.9 MeV  points= 184  RC=[0.443,2.128]  mean tail fraction=0.599
+E0= 2580.5 MeV  points= 181  RC=[0.544,1.931]  mean tail fraction=0.499
+E0= 3381.8 MeV  points= 109  RC=[0.400,1.930]  mean tail fraction=0.605
+E0= 4238.6 MeV  points=  81  RC=[0.508,1.545]  mean tail fraction=0.502
+E0= 5058.2 MeV  points=  71  RC=[0.489,1.532]  mean tail fraction=0.471
+\end{plaintext}
+
+\paragraph{Reading it from ROOT} (\code{examples/plot\_rc.C}):
+\lstinputlisting[language=C++]{examples/plot_rc.C}
+\begin{shell}
+root -l -b -q 'plot_rc.C("details.root", 4, "rc_root.pdf")'
+\end{shell}
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\linewidth]{figures/rc_root.pdf}
+  \caption[ROOT macro output]{Output of \code{plot\_rc.C} for the 3382~MeV spectrum, made directly from the ROOT tree.}
+  \label{fig:rcroot}
+\end{figure}
+
+\section{Using the engine from your own program}
+\label{sec:cpp-engine}
+
+The code has three layers. The \emph{input} layer (\code{include/radcor/Input.h}) reads any format into a
+\code{RunInput} and validates it. The \emph{drivers} (\code{include/radcor/Run.h}) take a \code{RunInput}, apply the
+normalisation and hole filling, run the engine and write the outputs. The \emph{engine}
+(\code{radcor::Engine<T>}, \code{include/radcor/Engine.h}) receives plain numbers:
+\begin{itemize}
+  \item once: target $Z$, $A$, scattering angle [deg], and the \code{Options};
+  \item per spectrum, with \code{addSpectrum}: beam energy $E_0$ [MeV], the collisional losses $\Delta_S$, $\Delta_P$
+    (0 if not wanted), the arrays $\nu$ [MeV] and $\sigma$ (any unit), and the thicknesses $t_{\text{target}}/2$,
+    $t_b^{\text{mat}}$, $t_a^{\text{mat}}$ [radiation lengths];
+  \item then \code{run(nitt)}; \code{results()} returns, for every point, the terms of Eq.~(\ref{eq:stein}) and the Born
+    value (the fields of Table~\ref{tab:details}).
+\end{itemize}
+Spectra must be added in increasing $E_0$, and $\nu$ must increase within a spectrum, because the model
+interpolation (\code{bornModel}, \code{interpSpectrum}) assumes both; \code{addSpectrum} rejects other input. Normalisation (\code{RNORME}), hole filling, errors and the
+output grid are handled by the drivers.
+
+\code{examples/engine\_from\_csv.cpp} (built as \code{build/engine\_from\_csv}) reads an input in any format with the
+input layer and drives the engine directly:
+\lstinputlisting[language=C++,firstline=18,lastline=37]{examples/engine_from_csv.cpp}
+On the E94-010 input it gives the same Born cross section as \code{radcor unpol} with the default settings, for all 1031 points, to every printed digit.
+
+\paragraph{Adding an input format.} Write a class derived from \code{radcor::InputFormat} with \code{read} (files
+$\to$ \code{RunInput}) and \code{write}, and register its name in \code{inputFormat()} (\code{src/Input.cpp}). Nothing
+else changes: validation, drivers, outputs and the \code{convert} command work with it at once.
+
