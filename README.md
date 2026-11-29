@@ -1,4 +1,17 @@
-# radcor++ — radiative corrections for inclusive electron scattering
+<p align="center">
+  <img src="doc/logo/radcorpp_logo.png" alt="radcor++" width="440">
+</p>
+
+<h3 align="center">Radiative corrections for inclusive electron scattering</h3>
+
+<p align="center">
+  <a href="doc/radcor_manual.pdf"><b>Manual (PDF)</b></a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="examples/recipe">Correcting real data</a> ·
+  <a href="#credits">Credits</a>
+</p>
+
+---
 
 **radcor++** (executable `radcor`) removes radiative effects from measured inclusive electron-scattering
 spectra. You give it measured cross sections d²σ/dΩdE′ at one scattering angle, and it returns the Born
@@ -102,13 +115,13 @@ include/radcor/Interp.h    spline and polynomial interpolation of the output sta
 src/                       formats, drivers, option parsing, ROOT input/output
 python/radcor.py           Python interface
 python/radcor_recipe.py    correcting real data with incomplete coverage (model tuning, filling, errors)
-fortran/                   the original Fortran sources (see Credits), Makefile
+fortran/                   the original Fortran sources (see Credits), Makefile, Slifer's note on his changes
 data/e94010/               E94-010 inputs and the Fortran reference outputs
 examples/                  worked examples, see examples/README (recipe/: real-data workflow; mini/: file formats)
 tests/                     ctest: parity with the original, input formats, Python, Fortran rebuild
 doc/radcor_manual.pdf      the manual
 doc/manual/                its LaTeX sources and the scripts that regenerate its runs, figures and numbers
-doc/slifer_newcodes.pdf    K. Slifer's description of his modifications
+doc/logo/                  the radcor++ logo
 ```
 
 ## Known limitations of the method
@@ -151,7 +164,7 @@ The radiative-correction method, the original program, and its modifications are
 
   His sources are in [`fortran/unpolarized/`](fortran/unpolarized) and
   [`fortran/polarized/`](fortran/polarized). His description of the changes is in
-  [`doc/slifer_newcodes.pdf`](doc/slifer_newcodes.pdf).
+  [`fortran/slifer_newcodes.pdf`](fortran/slifer_newcodes.pdf).
 - **Seonho Choi.** The interpolation routine `INTERP` ("Interpol_1dim") used in the output stage.
 - **W. H. Press, S. A. Teukolsky, W. T. Vetterling and B. P. Flannery.** The cubic-spline routines
   `SPLINE`/`SPLINT`, from *Numerical Recipes* (Cambridge University Press).

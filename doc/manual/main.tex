@@ -27,6 +27,7 @@
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
 \usepackage[colorlinks=true,linkcolor=NavyBlue,citecolor=ForestGreen,urlcolor=NavyBlue]{hyperref}
+\hypersetup{pdftitle={radcor++ manual},pdfsubject={Radiative corrections for inclusive electron scattering}}
 
 % ---------------------------------------------------------------- look
 \definecolor{accent}{HTML}{2A78D6}
@@ -92,12 +93,13 @@
 % ---------------------------------------------------------------- title
 \begin{titlepage}
 \setlength{\parindent}{0pt}
-{\color{accent}\rule{\linewidth}{8pt}}\par
-\vspace*{2.0cm}
-{\color{ink2}\large\scshape Radiative corrections for inclusive electron scattering}\par\vspace{10pt}
-{\fontsize{34}{40}\selectfont\bfseries radcor++\par}\vspace{8pt}
-{\LARGE User guide, physics and validation\par}
-\vspace{1.2cm}
+\vspace*{0.4cm}
+\begin{center}
+\includegraphics[width=0.78\linewidth]{../logo/radcorpp_logo.png}\par\vspace{0.9cm}
+{\color{ink2}\large\scshape Radiative corrections for inclusive electron scattering}\par\vspace{8pt}
+{\LARGE\bfseries User guide, physics and validation\par}
+\end{center}
+\vspace{0.8cm}
 {\color{accent}\rule{\linewidth}{1pt}}\par\vspace{0.6cm}
 \begin{minipage}[t]{0.55\linewidth}\small
 radcor++ removes radiative effects from measured inclusive electron-scattering cross sections and returns the
@@ -114,9 +116,8 @@ it reproduces exactly on request. All numbers and plots come from runs that can 
 \textbf{Prepared by} RadCor-Director\\(Claude, Anthropic)
 \end{minipage}
 \vfill
-\begin{center}
-\includegraphics[width=0.85\linewidth]{figures/kinematics.pdf}
-\end{center}
+{\color{accent}\rule{\linewidth}{1pt}}\par\vspace{4pt}
+{\footnotesize\color{ink2} \url{https://github.com/ayerbeg/radcorpp}\hfill radcor++ manual, version 0.5}
 \end{titlepage}
 
 \pagenumbering{roman}
@@ -156,7 +157,7 @@ it reproduces exactly on request. All numbers and plots come from runs that can 
   Ph.D.\ thesis, SLAC-R-129 (1971), Appendix A.V. Cited as [Mi].
 \bibitem{Tsai74} Y.~S.~Tsai, \emph{Pair production and bremsstrahlung of charged leptons},
   Rev.\ Mod.\ Phys.\ \textbf{46}, 815 (1974).
-\bibitem{Slifer} K.~Slifer, \emph{Radiative corrections for E94-010} (\code{newcodes.pdf}, distributed with the Fortran code),
+\bibitem{Slifer} K.~Slifer, \emph{Radiative corrections for E94-010} (\code{fortran/slifer\_newcodes.pdf}, distributed with the Fortran code),
   E94-010 technical note v1.0, 21 Feb 2003.
 \bibitem{NR} W.~H.~Press \emph{et al.}, \emph{Numerical Recipes in Fortran 77}, 2nd ed., Cambridge (1992), \S3.3.
 \end{thebibliography}

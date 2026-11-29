@@ -7,7 +7,7 @@ unpolarized/nradcor.f     K. Slifer's unpolarized version for JLab E94-010 ("U" 
                           correct.f: Slifer's small test program for the acceptance tables.
 polarized/nradcor.f       K. Slifer's polarized version ("P" in the manual).
 
-Slifer's description of his changes: ../doc/slifer_newcodes.pdf
+Slifer's description of his changes: slifer_newcodes.pdf (his "newcodes.pdf", 2003)
 
 Build:   make                    (gfortran; flags in the Makefile)
 Run:     programs read and write fixed file names in the current directory:

@@ -7,7 +7,7 @@ SUITE := ../..
 REC   := $(SUITE)/examples/recipe
 RUN   := $(CURDIR)/data/recipe
 
-radcor_manual.pdf: main.tex chapters/*.tex figures/*
+radcor_manual.pdf: main.tex chapters/*.tex figures/* ../logo/radcorpp_logo.png
 	pdflatex -interaction=nonstopmode -halt-on-error -jobname=radcor_manual main.tex >/dev/null
 	pdflatex -interaction=nonstopmode -halt-on-error -jobname=radcor_manual main.tex >/dev/null
 	pdflatex -interaction=nonstopmode -halt-on-error -jobname=radcor_manual main.tex | grep -E "Warning|Output" || true
