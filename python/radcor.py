@@ -28,7 +28,8 @@ _SPECTRUM_KEYS = {"t_target": 0.0, "t_before": 0.0, "t_after": 0.0, "rc_sys": 0.
                   "loss_s": None, "loss_p": None, "acc_table": "", "title": ""}
 _POINT_KEYS = ("nu", "xs", "stat", "syst")
 
-# Recommended settings for new work: all known Fortran bugs off, no E94-010 specifics.
+# The default settings of radcor++ (all known defects of the original Fortran off, no E94-010
+# corrections), written out explicitly; kept so that scripts state what they use.
 CLEAN = {"legacy": 0, "collisional_loss": 0, "finite_acc": 0}
 
 
@@ -130,7 +131,7 @@ def run(kind, input, options=None, precision="double", details=None, out=None, r
 
 def unfold(spectra, Z, A, theta, nitt=10, options=None, precision="double", kind="unpol", **kw):
     """Unfold spectra given as arrays (see write_csv); returns the details table as a dict.
-    Default options: CLEAN (all legacy bugs off, no E94-010 specifics); pass options to change."""
+    Default options: CLEAN (the radcor++ defaults, written out); pass options to change."""
     opts = dict(CLEAN)
     opts.update(options or {})
     with tempfile.TemporaryDirectory() as tmp:

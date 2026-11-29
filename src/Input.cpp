@@ -145,7 +145,11 @@ class EleFormat : public InputFormat {
     const int ne = readFortranHeader(r, in, thick);
     for (int i = 0; i < ne; ++i) {
       SpectrumInput s;
-      s.title = trim(r.readLine());  // TITLE (A7)
+      {  // TITLE (A7): a name; anything after "!" is a comment
+        std::string t = r.readLine();
+        const auto bang = t.find('!');
+        s.title = trim(bang == std::string::npos ? t : t.substr(0, bang));
+      }
       auto hd = r.read(4);           // ES0 EMX DE NP
       s.e0 = hd[0];
       const int np = static_cast<int>(hd[3]);

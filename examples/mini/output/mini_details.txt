@@ -3,7 +3,7 @@
 # soft = soft+virtual factor (CFACT); rad_model = soft*Born + tails; xs_born = unfolded Born;
 # prev = Born at pass NITT-1; RC = xs_in/xs_born; stat, syst = errors of xs_born; acc = acceptance factor
 #! radcor unpol (double)
-#!   input=ele-input
+#!   input=mini.csv
 #!   Z=2 A=3 theta=15.5 NE=2 NITT=10
 #!   internal=1 external=1 collisional_loss=0 finite_acc=0 radiate=0 delta=10 simpson_min=80 simpson_step=1 amass=931.494 b=1.33333
 #!   legacy: del_overwrite=0 spence_legacy=0 ejsz_cap=0 spline_bug=0 tbta_lag=0 radiate_overwrite=0

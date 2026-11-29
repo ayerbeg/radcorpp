@@ -1,58 +1,56 @@
-# radcorpp — radiative corrections for inclusive electron scattering
+# radcor++ — radiative corrections for inclusive electron scattering
 
-`radcor` is a C++17 translation of **nradcor**, the Fortran code that removes radiative effects from
-measured inclusive electron-scattering spectra. It takes measured cross sections
-d²σ/dΩdE′ at one scattering angle and several beam energies, and returns the Born (non-radiative)
-cross section at the same points. It can also do the reverse: radiate a Born model ("folding").
+**radcor++** (executable `radcor`) removes radiative effects from measured inclusive electron-scattering
+spectra. You give it measured cross sections d²σ/dΩdE′ at one scattering angle, and it returns the Born
+(non-radiative) cross section at the same points, with errors and every term of the calculation. It can
+also do the reverse: radiate a Born model ("folding").
 
 The method is the iterative unfolding of Mo and Tsai (1969), Sec. IV, with the radiating formula of
 Stein *et al.* (1975), Eq. A82. It covers internal bremsstrahlung, external bremsstrahlung in the
 target and windows, and ionisation loss.
 
-**The physics and the algorithm are not ours.** They come from the authors credited
-[below](#credits). This repository is a translation, documentation and validation of their work.
+radcor++ started as a C++17 translation of **nradcor**, the Fortran program of L. Whitney and K. Slifer.
+**The physics and the algorithm are theirs** (see [Credits](#credits)). radcor++ fixes the defects
+found in the original, adds a procedure for real data that do not cover all the kinematics the correction
+needs, and documents and validates everything. The original Fortran is kept in `fortran/` as the
+reference, and `radcor --fortran` reproduces it byte for byte.
 
 ---
 
-## What this translation adds
+## What radcor++ provides
 
-- **Same results as the Fortran.** In `--precision float` mode, with the default settings, the output is byte-identical
-  to the Fortran on the shipped E94-010 inputs, both unpolarized and polarized. This is checked by
-  `ctest` on every build.
-- **Every known defect of the Fortran is documented, measured and switchable.** By default the C++
-  reproduces each one, so results stay comparable with the Fortran; `--set legacy=0` turns them all off,
-  and each can also be switched separately.
-  For new work use `--precision double --set legacy=0`.
-- **Transparent output.** For every point it writes the two radiative-tail integrals, the soft+virtual
-  factor, the radiated model, the Born result, RC = σ_meas/σ_Born and the errors. These go to a text
-  table (`--details`) and/or a ROOT tree (`--root`), together with the full run settings.
-- **Flexible input.** It reads the original Fortran files, a CSV table with named columns, a ROOT tree,
-  or numpy arrays from Python. `radcor convert` translates between these formats without loss, and
-  `radcor check` validates an input before it is used.
-- **A manual** ([`doc/radcor_manual.pdf`](doc/radcor_manual.pdf), 70 pages) covering:
-  - the physics, with equations cited from the papers;
-  - what goes in and what comes out;
-  - every option;
-  - every known defect, with its measured size;
-  - the validation.
+- **Correct by default.** Double precision, every known defect of the original fixed, no
+  experiment-specific corrections. Each change from the original is documented and measured in the manual.
+- **Correcting real data, step by step.** Real spectra never cover all the kinematics the correction needs.
+  `python/radcor_recipe.py` fills the rest with a model tuned to your data, unfolds, and returns the Born
+  cross section with statistical and systematic errors ([`examples/recipe/`](examples/recipe)).
+- **Transparent output.** For every point: the two radiative-tail integrals, the soft+virtual factor, the
+  radiated model, the Born result, RC = σ_meas/σ_Born and the errors, as a text table (`--details`) and/or a
+  ROOT tree (`--root`), together with the full run settings.
+- **Flexible input.** A CSV table with named columns, a ROOT tree, numpy arrays from Python, or the original
+  Fortran input files. `radcor convert` translates between them without loss; `radcor check` validates an
+  input before it is used.
+- **Verifiable.** `radcor --fortran` reproduces the original Fortran byte for byte on the E94-010 inputs
+  (unpolarized and polarized); `ctest` checks it on every build.
+- **A manual** ([`doc/radcor_manual.pdf`](doc/radcor_manual.pdf)): a step-by-step guide for correcting real
+  data, the input and output, every option, the physics with equations cited from the papers, the
+  validation, every known limitation with its measured size, and the original Fortran. Its LaTeX sources and
+  the scripts that regenerate every run, figure and quoted number are in [`doc/manual/`](doc/manual).
 
 ## Quick start
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release     # -DRADCOR_WITH_ROOT=OFF to build without ROOT
 cmake --build build -j8
-ctest --test-dir build                              # parity with the Fortran, input formats, Python
+ctest --test-dir build                              # parity with the original, input formats, Python
 
-# reproduce the Fortran on the E94-010 input (byte-identical to data/e94010/unpol/expected/)
-build/radcor unpol --dir data/e94010/unpol --out e94010.dat
-
-# recommended settings for new data
-build/radcor unpol --input mydata.csv --precision double --set legacy=0 \
-     --set collisional_loss=0 --set finite_acc=0 --details details.txt --root details.root
-
+build/radcor unpol --input mydata.csv --details details.txt --root details.root
 build/radcor check   unpol --input mydata.csv                   # validate an input
-build/radcor convert unpol --input ele-input --to mydata.csv    # Fortran file -> CSV (or .root)
+build/radcor convert unpol --input ele-input --to mydata.csv    # original Fortran input -> CSV (or .root)
 build/radcor -h                                                 # all options
+
+# reproduce the original Fortran on the E94-010 input (byte-identical to data/e94010/unpol/expected/)
+build/radcor unpol --fortran --dir data/e94010/unpol --out e94010.dat
 ```
 
 From Python (no compiled bindings needed; it runs the executable):
@@ -61,9 +59,15 @@ From Python (no compiled bindings needed; it runs the executable):
 import sys; sys.path.insert(0, "python"); import radcor
 spectra = [dict(E0=862.0,  nu=nu1, xs=xs1, stat=st1, t_before=7.184e-3, t_after=4.166e-2),
            dict(E0=1716.9, nu=nu2, xs=xs2, stat=st2, t_before=7.922e-3, t_after=7.492e-2)]
-r = radcor.unfold(spectra, Z=2, A=3, theta=15.5)     # double precision, legacy bugs off
+r = radcor.unfold(spectra, Z=2, A=3, theta=15.5)
 r["xs_born"], r["rc"], r["tail_Es"], r["stat"]       # numpy arrays, one entry per point
 ```
+
+For real data, which never cover all the kinematics the correction needs, `python/radcor_recipe.py` does the
+whole procedure from **your data** (a CSV file of measured spectra) and **your model** (a Python function
+`born(E0, nu)`): it tunes the model to the data, fills the missing kinematics, unfolds, and returns the Born
+cross section with statistical and systematic errors. See [`examples/recipe/`](examples/recipe) and the manual
+chapter "Correcting your data: a step-by-step guide".
 
 **Requirements:**
 - a C++17 compiler (tested with g++ 16.2) and CMake ≥ 3.16;
@@ -80,8 +84,11 @@ Whatever the format, a run needs the following:
 | point | ν = E₀ − E′ [MeV] (increasing), radiated cross section (any unit), statistical and systematic errors |
 
 **Before you use it on new data:**
-- Subtract the elastic (and, for nuclei, quasi-elastic) radiative tail first. The code does not compute it.
-- The spectra should start close to the quasi-elastic or elastic region. Chapter 3 of the manual explains why.
+- Subtract the elastic radiative tail first, computed from elastic form factors. radcor++ does not compute it.
+- The integrals need the Born cross section over a whole triangle of kinematics (lower beam energies, lower ν),
+  at the same angle. Real data rarely cover it. The manual chapter "Correcting your data: a step-by-step guide"
+  says what comes from the data and what from a model, with a worked example and plots
+  ([`examples/recipe/`](examples/recipe)), and how large the model dependence is.
 
 ## Layout
 
@@ -89,30 +96,35 @@ Whatever the format, a run needs the following:
 apps/radcor.cpp            command-line front end (run, check, convert)
 include/radcor/Engine.h    the unfolding engine: radiating formula, Born model, iteration
 include/radcor/Input.h     the input, independent of format; formats; validation
-include/radcor/Run.h       drivers: input -> engine -> outputs in the Fortran formats
+include/radcor/Run.h       drivers: input -> engine -> outputs
 include/radcor/Options.h   every switch and parameter, with its default
 include/radcor/Interp.h    spline and polynomial interpolation of the output stage
 src/                       formats, drivers, option parsing, ROOT input/output
 python/radcor.py           Python interface
+python/radcor_recipe.py    correcting real data with incomplete coverage (model tuning, filling, errors)
 fortran/                   the original Fortran sources (see Credits), Makefile
 data/e94010/               E94-010 inputs and the Fortran reference outputs
-examples/                  reading the outputs; using the library from C++ and Python
-tests/                     ctest: Fortran parity, input formats, Python, Fortran rebuild
-doc/                       the manual; K. Slifer's description of his modifications
+examples/                  worked examples, see examples/README (recipe/: real-data workflow; mini/: file formats)
+tests/                     ctest: parity with the original, input formats, Python, Fortran rebuild
+doc/radcor_manual.pdf      the manual
+doc/manual/                its LaTeX sources and the scripts that regenerate its runs, figures and numbers
+doc/slifer_newcodes.pdf    K. Slifer's description of his modifications
 ```
 
 ## Known limitations of the method
 
-The manual (chapter "Known issues") gives the full list, with measured sizes. In short:
+The manual (chapter "Known limitations and defects") gives the full list, with measured sizes. In short:
 
-- **No elastic or quasi-elastic radiative tail.** It must be subtracted from the input beforehand.
-- **Peaking approximation, Stein form.** It differs from Miller's form by 10–20 % at ν ≳ E_s/3. Slifer
-  noted this in the source.
-- **Model edges.** The Born model is interpolated at fixed ν/E. It is zero below the first point of each
-  spectrum, constant above the last, and scaled below the lowest beam energy.
+- **No elastic radiative tail.** It must be computed from elastic form factors and subtracted from the
+  input beforehand.
+- **Peaking approximation, Stein form.** It differs from Miller's form by 10–20 % at ν ≳ E_s/3. Compared
+  with the independent Hall C code `rc-externals` on the same model, internal radiation agrees within 1 %,
+  and with target material radcor++ is 1.5–4 % higher (cause not yet found).
+- **Kinematic coverage.** The correction needs the Born cross section at lower beam energies and lower ν than
+  measured. Where the input does not cover them, radcor++ interpolates at fixed ν/E, takes zero below the
+  first point of a spectrum and constant above the last; `radcor_recipe` fills these regions with a model
+  instead.
 - **Not included:** Coulomb corrections and two-photon exchange.
-- **E94-010 specifics.** The collisional-loss shift and the finite-acceptance factor are specific to that
-  experiment. They are switches (`collisional_loss`, `finite_acc`) and should be off for other data.
 - **Polarized version.** It applies the unpolarized kernels to cross-section differences.
 
 ## Credits

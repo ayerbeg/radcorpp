@@ -1,6 +1,6 @@
 // radcor -- command-line front end.
 //
-//   radcor unpol   [options]   unfold (or radiate) unpolarized spectra, as the unpolarized nradcor.f
+//   radcor unpol   [options]   unfold (or radiate) unpolarized spectra
 //   radcor pol     [options]   the same for two polarized cross-section differences
 //   radcor check   unpol|pol [input options]          read and validate an input, print a summary
 //   radcor convert unpol|pol [input options] --to F [--to-data F] [--to-format X]
@@ -11,15 +11,18 @@
 //   --data F           polarized data table, format pol only (default input/ds.inp)
 //   --format X         ele | pol | csv | root (default: from the file name, see guessFormat)
 // Run options:
-//   --out F            main output (default as the Fortran)
+//   --out F            main output (default: the original program's file name)
 //   --details F        per-point table: tails, soft factor, radiated model, Born, RC, errors
 //   --root F           same content as a ROOT TTree (if built with ROOT)
-//   --precision P      float (REAL*4 emulation, default) | double
-//   --set key=value    any switch of radcor::Options (repeatable), e.g. --set legacy=0
+//   --precision P      double (default) | float (REAL*4, as the original Fortran)
+//   --fortran          reproduce the original Fortran exactly: its defects, the E94-010 corrections
+//                      (unpol) and single precision; --set options are applied after it
+//   --set key=value    any switch of radcor::Options (repeatable), e.g. --set delta=5
 //   -q                 quiet
 #include <cstring>
 #include <iostream>
 #include <string>
+#include <vector>
 
 #include "radcor/Input.h"
 #include "radcor/Options.h"
@@ -28,15 +31,16 @@
 // Short help printed on -h or on a usage error.
 static void usage() {
   std::cerr << "usage: radcor unpol|pol [--dir D] [--input F] [--data F] [--format ele|pol|csv|root]\n"
-               "                       [--out F] [--details F] [--root F] [--precision float|double]\n"
-               "                       [--set key=value ...] [-q]\n"
+               "                       [--out F] [--details F] [--root F] [--precision double|float]\n"
+               "                       [--fortran] [--set key=value ...] [-q]\n"
                "       radcor check   unpol|pol [--dir D] [--input F] [--data F] [--format X]\n"
                "       radcor convert unpol|pol [--dir D] [--input F] [--data F] [--format X]\n"
                "                       --to F [--to-data F] [--to-format ele|pol|csv|root]\n"
                "keys: internal external collisional_loss finite_acc radiate delta(=cute) simpson_min(=num)\n"
                "      simpson_step(=del) nitt amass deltas deltap\n"
                "      b del_overwrite spence_legacy ejsz_cap spline_bug spline_y2zero tbta_lag radiate_overwrite\n"
-               "      acc_cells legacy (legacy=0 turns off all known legacy bugs)\n";
+               "      acc_cells legacy (legacy=1 turns on all known defects of the original Fortran)\n"
+               "--fortran: reproduce the original Fortran exactly (defects, E94-010 corrections, float)\n";
 }
 
 // Parse the command line, read the input in the requested format, then run, check or convert.
@@ -54,15 +58,11 @@ int main(int argc, char** argv) {
   if (kind != "unpol" && kind != "pol") { usage(); return 1; }
 
   radcor::Options opt;
-  if (kind == "pol") {  // polarized Fortran defaults (P:123-135)
-    opt.amass = 938.272;
-    opt.collisional_loss = false;
-    opt.finite_acc = false;
-    opt.deltas.clear();
-    opt.deltap.clear();
-  }
+  if (kind == "pol") opt.amass = 938.272;  // the polarized program uses the proton mass per nucleon
   radcor::RunFiles files;
-  radcor::Precision prec = radcor::Precision::Float;
+  radcor::Precision prec = radcor::Precision::Double;
+  bool fortran = false, precGiven = false;
+  std::vector<std::string> sets;  // --set options, applied after the --fortran preset
   std::string input, data, format, to, toData, toFormat;
   try {
     for (int a = a0; a < argc; ++a) {
@@ -86,11 +86,19 @@ int main(int argc, char** argv) {
         if (p == "float") prec = radcor::Precision::Float;
         else if (p == "double") prec = radcor::Precision::Double;
         else throw std::runtime_error("precision must be float or double");
-      } else if (s == "--set") radcor::setOption(opt, next());
+        precGiven = true;
+      } else if (s == "--fortran") fortran = true;
+      else if (s == "--set") sets.push_back(next());
       else if (s == "-q") files.verbose = false;
       else if (s == "-h" || s == "--help") { usage(); return 0; }
       else throw std::runtime_error("unknown argument " + s);
     }
+
+    if (fortran) {
+      radcor::setFortranDefaults(opt, kind == "pol");
+      if (!precGiven) prec = radcor::Precision::Float;
+    }
+    for (const auto& kv : sets) radcor::setOption(opt, kv);
 
     // --- read the input
     if (input.empty()) input = kind == "unpol" ? "ele-input" : "input/radcor_input.dat";
@@ -119,7 +127,8 @@ int main(int argc, char** argv) {
     }
 
     if (files.verbose)
-      std::cout << "radcor " << kind << " (" << (prec == radcor::Precision::Float ? "float" : "double") << ")\n  "
+      std::cout << "radcor " << kind << " (" << (prec == radcor::Precision::Float ? "float" : "double")
+                << (fortran ? ", --fortran" : "") << ")\n  "
                 << radcor::describeOptions(opt) << "\n";
     return kind == "unpol" ? radcor::runUnpolarized(in, opt, files, prec) : radcor::runPolarized(in, opt, files, prec);
   } catch (const std::exception& e) {

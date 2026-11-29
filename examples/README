@@ -1,9 +1,20 @@
+Examples. Each one is used in the manual (doc/radcor_manual.pdf); the chapter is given.
+
 read_details.py        read a --details table with numpy; RC range and tail fractions per spectrum
+                       (chapter "The radcor program")
 plot_rc.C              ROOT macro: RC factor and tail fractions of one spectrum from the --root tree
+                       (chapter "The radcor program")
 engine_from_csv.cpp    use the library from C++: read any input format, drive the engine directly
-                       (built as build/engine_from_csv)
-python_unfold.py       unfold spectra given as numpy arrays with python/radcor.py
+                       (built as build/engine_from_csv; chapter "The radcor program")
+python_unfold.py       unfold spectra given as numpy arrays with python/radcor.py (chapter "Input and output files")
 mini/                  the two-spectrum example of the manual, chapter "Input and output files"
+recipe/                correcting real data that do not cover all the kinematics (manual, chapter
+                       "Correcting your data"): YOUR data (CSV) + YOUR model (born(E0, nu)) -> Born cross
+                       section with statistical and systematic errors. See recipe/README.md.
+                       python3 examples/recipe/recipe.py examples/recipe/data_one_energy.csv out_one
 
 Convert inputs between formats with the command line, e.g.
   build/radcor convert unpol --dir data/e94010/unpol --to e94010.csv
+
+The manual sources (doc/manual) include these files directly (doc/manual/examples is a link to this
+directory), so the listings in the manual are always the files here.

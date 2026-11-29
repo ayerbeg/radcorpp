@@ -1,3 +1,10 @@
 build/
 __pycache__/
 *.pyc
+examples/recipe/output/
+out_one/
+out_three/
+.claude/
+# manual: build products and regenerated runs (doc/radcor_manual.pdf is the distributed copy)
+doc/manual/data/
+doc/manual/radcor_manual.*

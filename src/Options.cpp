@@ -51,10 +51,23 @@ void setOption(Options& o, const std::string& kv) {
     std::stringstream ss(v);
     std::string t;
     while (std::getline(ss, t, ',')) o.acc_cells.push_back(t);
-  } else if (k == "legacy") {  // legacy=0 switches off every known bug at once
+  } else if (k == "legacy") {  // legacy=1 switches on every known defect of the Fortran at once
     const bool L = toBool(v);
     o.del_overwrite = L; o.spence_legacy = L; o.spline_bug = L; o.tbta_lag = L; o.radiate_overwrite = L;
   } else throw std::runtime_error("unknown option '" + k + "'");
+}
+
+void setFortranDefaults(Options& o, bool polarized) {
+  o.del_overwrite = o.spence_legacy = o.spline_bug = o.tbta_lag = o.radiate_overwrite = true;
+  if (polarized) {  // P:123-135: no collisional loss, no acceptance factor
+    o.collisional_loss = o.finite_acc = false;
+    o.deltas.clear(); o.deltap.clear(); o.acc_cells.clear();
+  } else {          // U:125-126, U:155-156, U:1553: E94-010 values
+    o.collisional_loss = o.finite_acc = true;
+    o.deltas = {0.4, 0.5, 0.5, 0.5, 0.5, 0.5};
+    o.deltap = {2.4, 3.3, 2.2, 3.3, 2.5, 2.2};
+    o.acc_cells = {"8_SY", "1_AR", "2_JN", "3_AR", "4_2T", "5_JN"};
+  }
 }
 
 std::string describeOptions(const Options& o) {

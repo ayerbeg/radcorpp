@@ -12,8 +12,8 @@ cp -r "$data/unpol/ele-input" "$data/unpol/input" "$tmp/u/"
 cp -r "$data/pol/input" "$tmp/p/"
 ( cd "$tmp/u" && "$here/fortran/unpolarized/nradcor" > /dev/null )
 ( cd "$tmp/p" && "$here/fortran/polarized/nradcor" > /dev/null )
-"$here/build/radcor" unpol --dir "$tmp/u" --out cpp.dat -q
-"$here/build/radcor" pol   --dir "$tmp/p" --out cpp.dat -q
+"$here/build/radcor" unpol --fortran --dir "$tmp/u" --out cpp.dat -q
+"$here/build/radcor" pol   --fortran --dir "$tmp/p" --out cpp.dat -q
 fail=0
 check() { cmp -s "$1" "$2" && echo "PASS $3" || { echo "FAIL $3"; fail=1; }; }
 check "$tmp/u/output/E94010_xs_unfolded.dat" "$data/unpol/expected/E94010_xs_unfolded.dat" "Fortran U == expected"

@@ -13,12 +13,12 @@ ok() { echo "PASS $1"; }; ko() { echo "FAIL $1"; fail=1; }
 "$R" convert unpol --input "$tmp/ele" --to "$tmp/u2.csv" -q
 cmp -s "$tmp/u.csv" "$tmp/u2.csv" && ok "unpol ele->csv->ele->csv lossless" || ko "unpol ele->csv->ele->csv"
 mkdir -p "$tmp/u/output"; cp -r "$data/unpol/input" "$tmp/u/"; cp "$tmp/u.csv" "$tmp/u/"
-"$R" unpol --dir "$tmp/u" --input u.csv --out a.dat -q
+"$R" unpol --fortran --dir "$tmp/u" --input u.csv --out a.dat -q
 cmp -s "$tmp/u/a.dat" "$data/unpol/expected/E94010_xs_unfolded.dat" && ok "unpol csv input == Fortran" || ko "unpol csv input"
 if [ -f "$tmp/u.root" ]; then
   "$R" convert unpol --input "$tmp/u.root" --to "$tmp/u3.csv" -q
   cmp -s "$tmp/u.csv" "$tmp/u3.csv" && ok "unpol csv->root->csv lossless" || ko "unpol csv->root->csv"
-  cp "$tmp/u.root" "$tmp/u/"; "$R" unpol --dir "$tmp/u" --input u.root --out b.dat -q
+  cp "$tmp/u.root" "$tmp/u/"; "$R" unpol --fortran --dir "$tmp/u" --input u.root --out b.dat -q
   cmp -s "$tmp/u/b.dat" "$data/unpol/expected/E94010_xs_unfolded.dat" && ok "unpol root input == Fortran" || ko "unpol root input"
 else echo "SKIP root (built without ROOT)"; fi
 # polarized
@@ -26,7 +26,7 @@ else echo "SKIP root (built without ROOT)"; fi
 "$R" convert pol --input "$tmp/p.csv" --to "$tmp/hdr" --to-data "$tmp/ds" -q
 "$R" convert pol --input "$tmp/hdr" --data "$tmp/ds" --to "$tmp/p2.csv" -q
 cmp -s "$tmp/p.csv" "$tmp/p2.csv" && ok "pol pol->csv->pol->csv lossless" || ko "pol pol->csv->pol->csv"
-"$R" pol --input "$tmp/p.csv" --out "$tmp/p.dat" -q
+"$R" pol --fortran --input "$tmp/p.csv" --out "$tmp/p.dat" -q
 cmp -s "$tmp/p.dat" "$data/pol/expected/ds.rc3" && ok "pol csv input == Fortran" || ko "pol csv input"
 # validation must reject a reordered input
 { sed -n 1,3p "$tmp/u.csv"; sed -n '4,13p' "$tmp/u.csv" | sort -t, -k3 -r; sed -n '14,$p' "$tmp/u.csv"; } > "$tmp/bad.csv"

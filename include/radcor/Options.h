@@ -2,10 +2,11 @@
 // L. Whitney's radcor.f. Physics: Stein et al. PRD 12, 1884 (1975) Eq. A82,
 // iterative unfolding of Mo & Tsai RMP 41, 205 (1969) Eq. IV.2.
 //
-// All switches that were hard-coded in the Fortran source are collected here.
-// Defaults reproduce the Fortran exactly ("legacy" behaviour), including its known
-// bugs; each bug can be switched off individually. The bug labels B-n refer to the
-// chapter "Known issues" of the manual.
+// Every switch and parameter of a run. The defaults are the recommended physics settings: all
+// known defects of the original Fortran fixed and no experiment-specific corrections.
+// setFortranDefaults() reproduces the original program exactly (its defects included), for
+// comparisons with it; each defect can also be switched individually. The labels B-n refer to
+// the chapter "Known defects" of the manual; U:/P: are line numbers of the original Fortran.
 #pragma once
 #include <string>
 #include <vector>
@@ -17,8 +18,8 @@ struct Options {
   // --- physics switches (U:151-158) -------------------------------------------
   bool internal = true;          // internal RC (t_r, vertex/vacuum F-bar)
   bool external = true;          // external RC (t_b, t_a, xi)
-  bool collisional_loss = true;  // E94-010 specific most-probable collisional loss shift
-  bool finite_acc = true;        // E94-010 specific finite acceptance factor (QFS tables)
+  bool collisional_loss = false; // most-probable collisional-loss shift (needs deltas/deltap)
+  bool finite_acc = false;       // E94-010 finite-acceptance factor (QFS tables, acc_cells)
   bool radiate = false;          // "radiate a Born xs" mode (needs nitt=1, one spectrum)
 
   // --- numerical parameters (U:163-167) ----------------------------------------
@@ -30,26 +31,31 @@ struct Options {
   // --- target mass per nucleon (U: 931.494, P: 938.272) ------------------------
   double amass = 931.494;
 
-  // --- E94-010 collisional losses (U:125-126), MeV, by spectrum index ----------
-  std::vector<double> deltas{0.4, 0.5, 0.5, 0.5, 0.5, 0.5};
-  std::vector<double> deltap{2.4, 3.3, 2.2, 3.3, 2.5, 2.2};
+  // --- collisional losses [MeV] by spectrum index (if not given per spectrum) ---
+  std::vector<double> deltas;    // before the vertex
+  std::vector<double> deltap;    // after the vertex
 
-  // --- legacy-compatibility switches (true = reproduce the Fortran) -------------
-  bool del_overwrite = true;     // B-2: DEL=CUTE after the first point (U:494)
-  bool spence_legacy = true;     // B-1: Li2(sin^2 th/2) via 50-term series (U:383-389);
+  // --- defects of the original Fortran (true = reproduce it) --------------------
+  bool del_overwrite = false;    // B-2: DEL=CUTE after the first point (U:494)
+  bool spence_legacy = false;    // B-1: Li2(sin^2 th/2) via 50-term series (U:383-389);
                                  //      false = Stein A44 Phi(cos^2 th/2) (exact Li2)
   double b_stein = 4.0 / 3.0;    // b used in the Stein kernels (U:495 "4./3. ! A45")
   bool ejsz_cap = false;         // Whitney's FEP upper limit cap E_s/eta_s - 3 MeV (W:476-478),
                                  // commented out in the shipped U code
-  bool spline_bug = true;        // B-3: NR spline with Y2(I-2) instead of Y2(I-1) (U:1491)
+  bool spline_bug = false;       // B-3: NR spline with Y2(I-2) instead of Y2(I-1) (U:1491)
   double spline_y2zero = 0.0;    // value read at the out-of-bounds Y2(0) (gfortran build: 0.0)
-  bool tbta_lag = true;          // B-9: Tb/Ta (COMMON) are set after the integrals of a point
+  bool tbta_lag = false;         // B-9: Tb/Ta (COMMON) are set after the integrals of a point
                                  //      (U:497-503), so FES/FEP see the previous point's values
-  bool radiate_overwrite = true; // B-4: in RADIATE mode the top spectrum model is overwritten
+  bool radiate_overwrite = false; // B-4: in RADIATE mode the top spectrum model is overwritten
 
-  // --- files ---------------------------------------------------------------------
-  std::vector<std::string> acc_cells{"8_SY", "1_AR", "2_JN", "3_AR", "4_2T", "5_JN"};
+  // --- finite-acceptance tables input/<cell>_qfs_finite_acceptance.out, by spectrum index ---
+  std::vector<std::string> acc_cells;
 };
+
+// Settings of the original Fortran programs (unpolarized U or polarized P): its defects (B-1,
+// B-2, B-3, B-4, B-9) and, for U, the E94-010 collisional losses and acceptance tables. With
+// --precision float the output is then byte-identical to the Fortran. Used by "radcor --fortran".
+void setFortranDefaults(Options& opts, bool polarized);
 
 // Parse one "key=value" and set the corresponding field of opts. Fortran-style aliases are
 // accepted: cute=delta, num=simpson_min, del=simpson_step. Throws std::runtime_error on an
