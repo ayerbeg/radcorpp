@@ -317,9 +317,11 @@ class Engine {
 
   // Born model at any (E_s', E_p') (FTCS, U:969-1022): zero beyond the elastic line;
   // linear interpolation in E_s between the two neighbouring spectra at fixed nu/E_s;
-  // below the lowest spectrum, its value at the same nu/E_s (scaling).
+  // below the lowest spectrum, its value at the same nu/E_s (scaling). This is the Fortran
+  // (es_interp_legacy, B-11); the default is bornModelFixedW.
   T bornModel(T esP, T epP) const {
     if (!(epP < esP / (T(1) + T(2) * esP * sin2Half_ / mTarget_))) return T(0);
+    if (!opt_.es_interp_legacy) return bornModelFixedW(esP, epP);
     const T nuFrac = (esP - epP) / esP;
     const int ne = static_cast<int>(sp_.size());
     if (!(esP > sp_[0].es)) return interpSpectrum(1, nuFrac) * mottNum_ / esP / esP;
@@ -330,6 +332,31 @@ class Engine {
     const T hi = interpSpectrum(i + 1, nuFrac);
     const T esLo = sp_[i - 1].es, esHi = sp_[i].es;
     const T h = (lo * (esHi - esP) + hi * (esP - esLo)) / (esHi - esLo);
+    return h * mottNum_ / esP / esP;
+  }
+
+  // Default (es_interp=w): as bornModel, but each neighbouring spectrum is read at the same
+  // nucleon invariant mass W^2 = M^2 + 2 M nu - Q^2 (M = nucleon mass) as the requested point,
+  // instead of at the same nu/E_s. Quasi-elastic (W ~ M) and resonance peaks then stay at their
+  // physical positions while Born/Mott is interpolated linearly in E_s. Below the lowest
+  // spectrum: its value at the same W.
+  T bornModelFixedW(T esP, T epP) const {
+    const T M = T(938.919);  // nucleon mass (p+n)/2 [MeV]
+    const T w2 = M * M + T(2) * M * (esP - epP) - T(4) * esP * epP * sin2Half_;
+    // Born/Mott of spectrum k (1-based) at this W: E' from W^2 = M^2 + 2M(E-E') - 4EE' sin^2
+    auto atW = [&](int k) {
+      const T E = sp_[k - 1].es;
+      const T epk = (E + (M * M - w2) / (T(2) * M)) / (T(1) + T(2) * E * sin2Half_ / M);
+      return interpSpectrum(k, (E - epk) / E);
+    };
+    const int ne = static_cast<int>(sp_.size());
+    if (!(esP > sp_[0].es)) return atW(1) * mottNum_ / esP / esP;
+    if (!(sp_[ne - 1].es >= esP)) throw std::runtime_error("ES(NE) IS LESS THAN EO");
+    int i = 1;
+    while (sp_[i].es - esP < T(0)) ++i;
+    const T esLo = sp_[i - 1].es, esHi = sp_[i].es;
+    if (esP == esHi) return interpSpectrum(i + 1, (esP - epP) / esP) * mottNum_ / esP / esP;  // on a spectrum (E_p' tail)
+    const T h = (atW(i) * (esHi - esP) + atW(i + 1) * (esP - esLo)) / (esHi - esLo);
     return h * mottNum_ / esP / esP;
   }
 

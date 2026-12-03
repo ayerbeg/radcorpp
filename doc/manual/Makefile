@@ -2,6 +2,7 @@
 #   make                  build radcor_manual.pdf from the committed figures (needs pdflatex)
 #   make figures          regenerate the E94-010 runs (data/, not committed) and every figure except the recipe ones
 #   make recipe-figures   rerun the recipe example (examples/recipe, ~10 min on 8 cores) and copy its figures
+#   make esinterp-figure  rerun the beam-energy interpolation study (scripts/esinterp.py, ~5 min)
 #   make install          copy the PDF to ../radcor_manual.pdf (the copy distributed with the code)
 SUITE := ../..
 REC   := $(SUITE)/examples/recipe
@@ -27,9 +28,13 @@ recipe-figures:
 	cp $(RUN)/one/step8_systematics.pdf figures/recipe_step8.pdf
 	cp $(RUN)/truth/truth_check.pdf     figures/recipe_truth.pdf
 
+esinterp-figure:
+	python3 scripts/esinterp.py data/esinterp | tee data/esinterp/summary.txt
+	cp data/esinterp/esinterp.pdf figures/esinterp.pdf
+
 install: radcor_manual.pdf
 	cp radcor_manual.pdf ../radcor_manual.pdf
 
 clean:
 	rm -f radcor_manual.{aux,log,toc,lof,out}
-.PHONY: figures recipe-figures install clean
+.PHONY: figures recipe-figures esinterp-figure install clean

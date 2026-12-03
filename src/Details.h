@@ -20,7 +20,7 @@ struct DetailRow {
   double xs_born = 0;        // unfolded Born xs at these kinematics
   double xs_born_prev = 0;   // Born at pass NITT-1 (convergence check)
   double rc = 0;             // xs_in / xs_born
-  double stat = 0;           // statistical error of xs_born (unpol: input stat x xs_born/xs_in; pol: input error)
+  double stat = 0;           // statistical error of xs_born: input stat / soft_factor (stat_legacy: Fortran, B-10)
   double syst = 0;           // systematic error of xs_born (unpol: as the Fortran SYST, incl. RC_SYS; pol: 0)
   double acc_factor = 1;     // finite-acceptance factor at this nu (1 if finite_acc=0); XSfc = xs_born*acc_factor
 };

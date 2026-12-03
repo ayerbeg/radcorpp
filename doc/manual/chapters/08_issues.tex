@@ -77,7 +77,25 @@ The error columns scale the input error by
 \code{XSf}/\code{XSi} (\U{592}; radcor++ \code{src/Run.cpp}), keeping its relative size. Unfolding subtracts the tails from
 the measured point, so the true error is $\delta\sigma_{\text{meas}}/\mathrm{CFACT}$, larger by $\sR/(C\sB)$: up to a
 factor 5 at high $\nu$ in the example of Chapter~\ref{ch:recipe}, where the reported 1\% corresponds to an observed
-scatter of 2.7\% (median) \tagE. Not yet switchable; use Eq.~(\ref{eq:stat-unfold}).
+scatter of 2.7\% (median) \tagE. \textbf{Fixed} in radcor++: the statistical error is $\delta\sigma_{\text{meas}}/C$,
+verified by Monte Carlo replicas (\S\ref{sec:recipe-stat}); \code{stat\_legacy=1} restores the original
+(unpolarized: input error $\times$ \code{XSf/XSi}, \U{592}; polarized: the input error copied, \Pl{567}). The Born
+values are unchanged.
+
+\subsection{B-11: model between beam energies read at fixed \texorpdfstring{$\nu/E$}{nu/E}}
+\label{sec:B11}
+The tail integral over $\Es'$ needs the Born model at incident energies between the measured spectra. \code{FTCS}
+(\U{969--1022}) reads the two neighbouring spectra at the same $\nu/E$ and interpolates $\sigma/\sigma_{\text{Mott}}$
+linearly in $E$; below the lowest beam energy it takes the lowest spectrum at the same $\nu/E$. Mo and Tsai, whose
+Eq.~(IV.2) the code solves, prescribe the opposite: ``it is most desirable to make the interpolations or
+extrapolations along the equimissing mass line rather than directly along the constant $E_p$ line'' (p.~216), with the
+procedure on p.~217. The quasi-elastic peak and the resonances sit at fixed missing mass, so the original reads the
+peak on one spectrum and the valley on the other. radcor++ reads each neighbouring spectrum at the same nucleon
+invariant mass $W$ (Mo and Tsai Eq.~IV.4, with the nucleon mass), and is otherwise unchanged \tagE. Tested against
+a dense-grid reference with two Born models (\S\ref{sec:esinterp}): fixed $W$ is several times better below the
+lowest beam energy and near the quasi-elastic peak, and comparable elsewhere. On the clean E94-010
+unfolding it changes the Born result by \numesimed\% (median), up to \numesimax\%. Switch: \code{es\_interp=nufrac}
+(fixed $W$ by default; fixed $\nu/E$ with \code{--fortran} and \code{legacy=1}).
 
 \subsection{TERP offset}
 The $10^{-5}$ added to the denominator of the linear branch of \code{TERP} biases the model on the first two intervals
@@ -124,8 +142,11 @@ Switch & mean change [\%] & max $|$change$|$ [\%] \\
   beforehand (unknown), this tail is missing.
   \item[Ph-2] \textbf{Hard model edge} at the first point of each spectrum: the tails below are missing, and the result there is
   $\Delta$-dependent by up to 20\% (\S\ref{sec:cute}).
-  \item[Ph-3] \textbf{Interpolation at fixed $\nu/E$}, not at fixed missing mass as [MT] recommend. Scaling extrapolation
-  below the lowest $\Es$; constant above the last $\nu$.
+  \item[Ph-3] \textbf{Interpolation between beam energies.} By default along lines of constant $W$ as [MT] recommend
+  (B-11), but still linear in $E$ over the gaps between spectra (0.8--0.9~GeV for E94-010). Where a neighbouring spectrum
+  was not measured at the required $W$ the model is extrapolated: constant above its last $\nu$, zero below its first.
+  With E94-010's spacing this costs about 1\% typically and up to 1.3--3.6\% (depending on the spectrum) in the radiated cross section, more in
+  the unfolded one (\S\ref{sec:esinterp}). Remedy: fill the missing beam energies with a model (Chapter~\ref{ch:recipe}).
   \item[Ph-4] \textbf{$b$, $\eta$, $\xi$ use the target $Z$} for windows too; $b=4/3$ for all materials.
   \item[Ph-5] \textbf{$Q^2$ inside the integrals:} $t_r$ and the log term of $\Fbar$ are evaluated at the radiated point, but
   $\ln^2(\Es/\Ep)$ at the external point. This is internally inconsistent; Stein does not specify.

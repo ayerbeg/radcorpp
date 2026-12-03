@@ -104,6 +104,10 @@ returns:
     $\sigma_{\text{Mott}}(E_0)$;
   \item above the highest beam energy: \code{STOP 'ES(NE) IS LESS THAN EO'}.
 \end{itemize}
+radcor++ does the same by default except where the neighbouring spectra are read: at the same nucleon invariant
+mass $W^2=M^2+2M\nu-Q^2$ as the point $(E_0,E_b)$, not at the same $\nu/E$, both for the interpolation and for the
+extrapolation below the lowest beam energy (\code{bornModelFixedW}; B-11, \S\ref{sec:esinterp}). \code{es\_interp=nufrac}
+restores the Fortran rule.
 Within one spectrum, \code{TERP(I,WEXC)} (\U{823--890}) interpolates \code{AT} in $x=\nu/E$:
 \begin{itemize}
   \item 3-point parabola for $J>2$;
@@ -120,12 +124,13 @@ cross section for scattering off a point charge, without recoil. It carries most
 multiplies by $\sigma_{\text{Mott}}(E_0)$ at the end. Interpolating this ratio at fixed $x=\nu/E$ assumes that the
 structure of the spectrum moves proportionally to $E$. That is roughly true for deep-inelastic scaling but not for
 resonances, which sit at fixed $W$, i.e.\ at fixed missing mass, not at fixed $\nu/E$. This is why Mo and Tsai
-recommend interpolating along lines of constant missing mass (Ph-3).
+recommend interpolating along lines of constant missing mass (p.~216), and why radcor++ does so by default (B-11).
 
 \paragraph{Why it matters.} Each tail integral samples the model at 80 to a few thousand values of $\Es'$ or $\Ep'$. Most of
 them lie between measured spectra (Fig.~\ref{fig:kinematics}). The quality of the interpolation therefore enters the
 correction directly. For E94-010 the beam energies are 0.8--0.9~GeV apart, and the model between them is a straight
-line in $E$ at fixed $\nu/E$.
+line in $E$ (at fixed $W$ in radcor++, at fixed $\nu/E$ in the original). \S\ref{sec:esinterp} measures what this
+costs: about 1\% typically, several per cent at the ends of the spectra.
 
 \begin{warnbox}[Coverage decides the answer]
 Wherever a strip leaves the region spanned by the measured spectra, the tails are computed from

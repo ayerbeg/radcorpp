@@ -31,6 +31,11 @@ void setOption(Options& o, const std::string& kv) {
   else if (k == "collisional_loss") o.collisional_loss = toBool(v);
   else if (k == "finite_acc") o.finite_acc = toBool(v);
   else if (k == "radiate") o.radiate = toBool(v);
+  else if (k == "es_interp") {
+    if (v == "nufrac") o.es_interp_legacy = true;
+    else if (v == "w" || v == "W") o.es_interp_legacy = false;
+    else throw std::runtime_error("es_interp must be nufrac or w, not '" + v + "'");
+  }
   else if (k == "delta" || k == "cute") o.delta = std::stod(v);
   else if (k == "simpson_min" || k == "num") o.simpson_min = std::stoi(v);
   else if (k == "simpson_step" || k == "del") o.simpson_step = std::stod(v);
@@ -46,6 +51,7 @@ void setOption(Options& o, const std::string& kv) {
   else if (k == "spline_y2zero") o.spline_y2zero = std::stod(v);
   else if (k == "tbta_lag") o.tbta_lag = toBool(v);
   else if (k == "radiate_overwrite") o.radiate_overwrite = toBool(v);
+  else if (k == "stat_legacy") o.stat_legacy = toBool(v);
   else if (k == "acc_cells") {
     o.acc_cells.clear();
     std::stringstream ss(v);
@@ -54,11 +60,13 @@ void setOption(Options& o, const std::string& kv) {
   } else if (k == "legacy") {  // legacy=1 switches on every known defect of the Fortran at once
     const bool L = toBool(v);
     o.del_overwrite = L; o.spence_legacy = L; o.spline_bug = L; o.tbta_lag = L; o.radiate_overwrite = L;
+    o.stat_legacy = L; o.es_interp_legacy = L;
   } else throw std::runtime_error("unknown option '" + k + "'");
 }
 
 void setFortranDefaults(Options& o, bool polarized) {
-  o.del_overwrite = o.spence_legacy = o.spline_bug = o.tbta_lag = o.radiate_overwrite = true;
+  o.del_overwrite = o.spence_legacy = o.spline_bug = o.tbta_lag = o.radiate_overwrite = o.stat_legacy = true;
+  o.es_interp_legacy = true;
   if (polarized) {  // P:123-135: no collisional loss, no acceptance factor
     o.collisional_loss = o.finite_acc = false;
     o.deltas.clear(); o.deltap.clear(); o.acc_cells.clear();
@@ -74,11 +82,13 @@ std::string describeOptions(const Options& o) {
   std::ostringstream s;
   auto b = [](bool x) { return x ? "1" : "0"; };
   s << "internal=" << b(o.internal) << " external=" << b(o.external) << " collisional_loss=" << b(o.collisional_loss)
-    << " finite_acc=" << b(o.finite_acc) << " radiate=" << b(o.radiate) << " delta=" << o.delta << " simpson_min=" << o.simpson_min
+    << " finite_acc=" << b(o.finite_acc) << " radiate=" << b(o.radiate)
+    << " delta=" << o.delta << " simpson_min=" << o.simpson_min
     << " simpson_step=" << o.simpson_step << " amass=" << o.amass << " b=" << o.b_stein << "\n  legacy: del_overwrite="
     << b(o.del_overwrite) << " spence_legacy=" << b(o.spence_legacy) << " ejsz_cap=" << b(o.ejsz_cap)
     << " spline_bug=" << b(o.spline_bug) << " tbta_lag=" << b(o.tbta_lag)
-    << " radiate_overwrite=" << b(o.radiate_overwrite);
+    << " radiate_overwrite=" << b(o.radiate_overwrite) << " stat_legacy=" << b(o.stat_legacy)
+    << " es_interp=" << (o.es_interp_legacy ? "nufrac" : "w");
   return s.str();
 }
 

@@ -133,8 +133,10 @@ Key & Default & \code{--fortran} & Meaning (origin in the original Fortran) \\
 \code{spline\_bug}, \code{spline\_y2zero} & 0, 0 & 1, 0 & B-3: \code{Y2(I-2)} in the spline; value read for \code{Y2(0)} \\
 \code{radiate\_overwrite} & 0 & 1 & B-4: folding overwrites its own input \\
 \code{tbta\_lag} & 0 & 1 & B-9: integrals of a point use the previous point's $t_b$, $t_a$ \\
+\code{stat\_legacy} & 0 & 1 & B-10: statistical error keeps the input's relative error (U) or is copied (P), instead of stat$/C$ \\
+\code{es\_interp} & \code{w} & \code{nufrac} & B-11: model between beam energies read at fixed $W$ (Mo--Tsai) or at fixed $\nu/E$ (original) \\
 \code{ejsz\_cap} & 0 & 0 & Whitney's 3~MeV cap on the upper $\Ep'$ limit (commented out in U) \\
-\code{legacy} & --- & & \code{legacy=1} switches on B-1, B-2, B-3, B-4 and B-9 together; \code{legacy=0} off \\
+\code{legacy} & --- & & \code{legacy=1} switches on B-1, B-2, B-3, B-4, B-9, B-10 and B-11 together; \code{legacy=0} off \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -151,6 +153,7 @@ radcor unpol (double)
   internal=1 external=1 collisional_loss=0 finite_acc=0 radiate=0 delta=10 simpson_min=80 simpson_step=1
   amass=931.494 b=1.33333
   legacy: del_overwrite=0 spence_legacy=0 ejsz_cap=0 spline_bug=0 tbta_lag=0 radiate_overwrite=0
+          stat_legacy=0 es_interp=w
 \end{plaintext}
 
 \paragraph{Stability scan.} A correct result does not depend on $\Delta$ or on the Simpson settings; checking it is the
@@ -202,9 +205,9 @@ Text column & ROOT branch & Meaning & Original \\
 \code{xs\_born} & \code{xs\_born} & unfolded Born cross section, last pass & \code{WMOTT*AT} \\
 \code{prev} & \code{xs\_born\_prev} & Born of pass \code{NITT}$-1$ (convergence check) & --- \\
 \code{RC} & \code{rc} & \code{xs\_in/xs\_born} & --- \\
-\code{stat}, \code{syst} & \code{stat}, \code{syst} & errors of \code{xs\_born}. Unpolarized: the formulas of
-  Table~\ref{tab:outcols} at these kinematics; \code{stat} keeps the relative error of the input (B-10;
-  \code{radcor\_recipe} returns the correct one). Polarized: the input error, copied, and 0 &
+\code{stat}, \code{syst} & \code{stat}, \code{syst} & errors of \code{xs\_born}. \code{stat}: input error$/$\code{soft}
+  (\S\ref{sec:recipe-stat}; with \code{stat\_legacy=1} as the original, B-10). \code{syst}, unpolarized: the formula of
+  Table~\ref{tab:outcols} at these kinematics; polarized: 0 &
   \code{STAT}, \code{SYST} \\
 \code{acc} & \code{acc\_factor} & finite-acceptance factor at this $\nu$ (1 if \code{finite\_acc=0});
   \code{xs\_born}$\,\cdot\,$\code{acc} corresponds to \code{XSfc} & \code{FIN\_COR} \\

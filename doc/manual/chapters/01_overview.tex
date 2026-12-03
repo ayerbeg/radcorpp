@@ -41,7 +41,9 @@ translation was first made exact, then improved:
   \item a procedure for real data that do not cover all the kinematics the correction needs
     (Chapter~\ref{ch:recipe}), with the correct statistical errors;
   \item input as CSV tables, ROOT trees or Python arrays, a per-point output of every term, input validation;
-  \item a validation against an independent code (\S\ref{sec:externals}).
+  \item the model between beam energies interpolated at fixed missing mass, as Mo and Tsai prescribe
+    (\S\ref{sec:esinterp});
+  \item a comparison with an independent code, with the differences traced to their causes (\S\ref{sec:externals}).
 \end{itemize}
 For comparisons with the original, \code{radcor --fortran} reproduces it \emph{byte for byte}, defects included.
 Part~\ref{part:fortran} documents the original programs.
@@ -98,11 +100,10 @@ at $E_0=862$, 1717, 2580, 3382, 4239 and 5058~MeV, 1031 points (Fig.~\ref{fig:sp
 
 \section{Status and plans}
 \begin{itemize}
-  \item Physics upgrades, each to be switchable and quantified: the elastic radiative tail; equal-$W$ interpolation
-    between spectra; material-dependent $b$ and $\xi$; spin-dependent internal corrections for polarized data.
-  \item Understanding the 1.5--4\% difference with the Hall~C code \code{rc-externals} when target material is present
+  \item Physics upgrades, each to be switchable and quantified: the elastic radiative tail; the region where both
+    electrons emit a hard photon (Mo--Tsai region~IV), as an optional term, to report its size for thick targets;
+    material-dependent $b$ and $\xi$; spin-dependent internal corrections for polarized data.
+  \item Checking the second-order straggling term $-0.62\,(bt)^2$ of \code{rc-externals} against Tsai's paper
     (\S\ref{sec:externals}).
-  \item The statistical error of the plain \code{radcor} command (B-10); the recipe module already returns the right
-    one.
   \item Compiled Python bindings; a configuration file.
 \end{itemize}

@@ -64,7 +64,7 @@ spectrum & beam energy $E_0$ & spectra in increasing $E_0$ \\
 \midrule
 point & $\nu=E_0-E'$ & increasing within a spectrum \\
  & $\sigma$ (radiated) & any unit; output in the same unit \\
- & statistical, systematic error & not used in the calculation; scaled and copied to the output \\
+ & statistical, systematic error & not used in the calculation; propagated to the Born result (statistical: divided by the soft factor $C$, \S\ref{sec:recipe-stat}) \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -72,7 +72,8 @@ point & $\nu=E_0-E'$ & increasing within a spectrum \\
 Two requirements are not visible in the table. First, the tail integrals need the Born cross section at all incident
 energies below $\Es$ and at all $\Ep'$ above $\Ep$ up to the elastic line. Where the input spectra do not reach,
 radcor++ takes the cross section as zero below the first point of a spectrum, constant above its last point, and
-below the lowest beam energy the lowest spectrum scaled at fixed $\nu/\Es$ (\S\ref{sec:model}). With real data these
+below the lowest beam energy the lowest spectrum read at the same $W$ (\S\ref{sec:model}); between beam energies it
+interpolates linearly at fixed $W$ (\S\ref{sec:esinterp}). With real data these
 regions should be filled with a model, as Chapter~\ref{ch:recipe} explains. Second, the elastic radiative tail must
 already be subtracted.
 
@@ -130,7 +131,7 @@ Name & Default & Meaning \\
 \multicolumn{3}{@{}l}{\emph{Point columns}} \\
 \code{E0} & required & beam energy [MeV]; rows with the same \code{E0} form a spectrum \\
 \code{nu}, \code{xs} & required & $\nu$ [MeV]; radiated cross section (any unit) \\
-\code{stat}, \code{syst} & 0 & errors, copied (scaled) to the output \\
+\code{stat}, \code{syst} & 0 & errors, propagated to the Born result \\
 \code{config} & 1 & 1 or 2: which of the two polarized cross-section differences \\
 \midrule
 \multicolumn{3}{@{}l}{\emph{Spectrum columns}} \\
@@ -197,8 +198,9 @@ keep the log if you use only the main output.
 \paragraph{Main output} (\code{output/mini\_born.dat}, complete):
 \lstinputlisting[style=base,language=plain,basicstyle=\ttfamily\footnotesize]{examples/mini/output/mini_born.dat}
 One row per input point, except that \textbf{the last point of each spectrum is not written} (415.5 and 950~MeV are
-missing), as in the original program; the details output below has every point. \code{XSi} is the input, \code{XSf} the Born cross section, \code{STAT} and \code{SYST} the scaled
-errors (Table~\ref{tab:outcols}). With \code{finite\_acc=1} a column \code{XSfc} appears between \code{XSf} and
+missing), as in the original program; the details output below has every point. \code{XSi} is the input, \code{XSf} the Born cross section, \code{STAT} the statistical error of the Born
+result (input error divided by the soft factor $C$, \S\ref{sec:recipe-stat}; with \code{stat\_legacy=1} the original's
+scaled error, Table~\ref{tab:outcols}) and \code{SYST} the scaled systematic error. With \code{finite\_acc=1} a column \code{XSfc} appears between \code{XSf} and
 \code{STAT}. There is no RC-factor column: it is \code{XSi/XSf}, or the \code{RC} column of the details output. (With the
 E94-010 collisional shift on, only the details output gives it correctly, \S\ref{sec:pairing}.)
 

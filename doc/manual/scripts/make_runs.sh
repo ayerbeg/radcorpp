@@ -20,7 +20,7 @@ S() { printf -- '--set %s ' "$@"; }
 run legacy_float  float
 run legacy_double double
 # 2. one legacy issue switched off at a time (double precision)
-for kv in spence_legacy=0 del_overwrite=0 spline_bug=0 tbta_lag=0 ejsz_cap=1 b=1.357 legacy=0; do
+for kv in spence_legacy=0 del_overwrite=0 spline_bug=0 tbta_lag=0 es_interp=w ejsz_cap=1 b=1.357 legacy=0; do
   run "sw_${kv/=/_}" double --set "$kv"
 done
 # 3. clean configuration (all legacy bugs off) : stability tests
@@ -29,6 +29,7 @@ run clean_num400 double --set legacy=0 --set simpson_min=400 --set simpson_step=
 for n in 1 2 3 4 5 6 8 10 15 20; do run "clean_nitt$n" double --set legacy=0 --set nitt=$n; done
 # 4. closure test, without the E94-010-specific collisional loss and acceptance
 run clean_nocl double --set legacy=0 --set collisional_loss=0 --set finite_acc=0
+run clean_nocl_nufrac double --set legacy=0 --set collisional_loss=0 --set finite_acc=0 --set es_interp=nufrac   # B-11
 python3 "$man/scripts/born_input.py" "$D/u/ele-input" "$D/u/output/clean_nocl.det" "$D/u/ele-born"
 "$rc" unpol --dir "$D/u" --input ele-born --out output/closure_rad.dat --details output/closure_rad.det \
   --precision double -q --set legacy=0 --set collisional_loss=0 --set finite_acc=0 --set radiate=1 --set nitt=1 > "$D/u/output/closure_rad.stdout"

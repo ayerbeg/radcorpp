@@ -209,9 +209,9 @@ def build_input(data, model, scales, Z, A, theta, fill_step=25.0, dnu=5.0, optio
 
 def unfold_data(spectra, Z, A, theta, options=None):
     """Step 7. Unfold the merged input and return the measured points only, per measured spectrum:
-    list of dicts {E0, nu, xs, born, stat, stat_radcor, rc, tail_Es, tail_Ep, soft, converged}.
-    stat is the statistical error of the unfolded point, stat_in / C (manual, Eq. for the statistical
-    error); stat_radcor is the column written by radcor, which keeps the relative error of the input."""
+    list of dicts {E0, nu, xs, born, stat, rc, tail_Es, tail_Ep, soft, converged}.
+    stat is the statistical error of the unfolded point as computed by radcor, stat_in / C (manual,
+    Eq. for the statistical error)."""
     opts = dict(radcor.CLEAN)
     opts.update(options or {})
     clean = [{k: v for k, v in s.items() if k != "is_data"} for s in spectra]
@@ -223,9 +223,7 @@ def unfold_data(spectra, Z, A, theta, options=None):
         if m.any():
             sl = {key: np.asarray(r[key][k:k + n])[m] for key in
                   ("xs_in", "xs_born", "stat", "soft", "tail_Es", "tail_Ep", "prev")}
-            stat_in = s["stat"][m]
-            out.append(dict(E0=s["E0"], nu=s["nu"][m], xs=sl["xs_in"], born=sl["xs_born"],
-                            stat=stat_in / sl["soft"], stat_radcor=sl["stat"],
+            out.append(dict(E0=s["E0"], nu=s["nu"][m], xs=sl["xs_in"], born=sl["xs_born"], stat=sl["stat"],
                             rc=sl["xs_in"] / sl["xs_born"], tail_Es=sl["tail_Es"], tail_Ep=sl["tail_Ep"],
                             soft=sl["soft"],
                             converged=float(np.max(np.abs(sl["xs_born"] / np.where(sl["prev"] != 0, sl["prev"], 1) - 1)))))

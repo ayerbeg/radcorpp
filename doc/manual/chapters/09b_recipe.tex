@@ -239,7 +239,7 @@ One beam energy, model ratio & $-0.1$ & 3.5 & 1.9 \\
 Three beam energies, unfolding & $+0.3$ & 9.9 & 4.0 \\
 Three beam energies, model ratio & $+0.9$ & 3.4 & 2.0 \\
 \midrule
-Step skipped: data alone, no model & $+10.0$ & 64 & 23 \\
+Step skipped: data alone, no model & $+8.8$ & 59 & 23 \\
 Step skipped: no model outside the measured range & $-1.3$ & 17.0 & 17.0 \\
 \bottomrule
 \end{tabular}
@@ -311,10 +311,19 @@ divided by $C$:
   \frac{\delta\sigma_{\text{meas}}}{\sigma_{\text{meas}}}\cdot\frac{\sigma_{\text{rad}}}{C\,\sigma_{\text{B}}}.
   \label{eq:stat-unfold}
 \end{equation}
-Where the tails are large this is 2--5 times the relative error of the input. \code{rr.unfold\_data} returns this
-error (\code{stat}). The error column of the plain \code{radcor} command keeps the relative error of the input
-(B-10), so use the recipe module, or apply Eq.~(\ref{eq:stat-unfold}) with the \code{soft} column of the details
-output.
+Where the tails are large this is 2--5 times the relative error of the input. \code{radcor} writes this error in
+the \code{STAT} column and in the \code{stat} column of the details output, and \code{rr.unfold\_data} returns it
+(\code{stat}). The original program kept the relative error of the input instead (B-10; \code{stat\_legacy=1}).
+
+Equation~(\ref{eq:stat-unfold}) neglects the dependence of the tails on the point itself and on its neighbours. A
+Monte Carlo test confirms it: 30 copies of the E94-010 input, each point varied by a Gaussian of width its
+statistical error, unfolded with $\Delta=5$, 10 and 20~MeV. The observed spread of the Born result agrees with
+\code{stat} to 0--4\% (median ratio 0.96, 0.99 and 1.00; 16--84\% range 0.83--1.13, the sampling uncertainty of 30
+copies), and neighbouring points are nearly uncorrelated (median correlation $-0.10$ to $-0.02$). The old column underestimates the spread by a
+factor 1.9--2.3 (median). The spread itself depends on the cut: 2.83, 2.49 and 2.27\% (median) for $\Delta=5$, 10
+and 20~MeV. A smaller $\Delta$ moves more of the correction into the integrals over the neighbouring points, and
+the unfolding amplifies their noise more; the Born values do not depend on $\Delta$ (\S\ref{sec:cute}), only
+their statistical error does.
 
 \section{Polarized data}
 
@@ -331,6 +340,8 @@ differences (Chapter~\ref{ch:polarized}).
   \item Run the recipe; look at the tuning (Fig.~\ref{fig:recipe-tune}) and at the joins of data and model.
   \item Quote the Born result with its statistical error (Eq.~\ref{eq:stat-unfold}) and the radiative-correction
     systematic error from step~\ref{step:syst}, including the difference to the model ratio.
-  \item Add the systematic error of the radiating formula itself: 1.5--4\% from the comparison with an independent code
-    (\S\ref{sec:externals}).
+  \item Add the systematic error of the radiating formula itself. The comparison with an independent code
+    (\S\ref{sec:externals}) leaves about 1--2\% for E94-010-like material, mostly from the region where both electrons
+    emit a hard photon; it grows with the product of the thicknesses before and after the vertex, so thick targets
+    need their own estimate.
 \end{enumerate}

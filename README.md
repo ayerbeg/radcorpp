@@ -131,12 +131,16 @@ The manual (chapter "Known limitations and defects") gives the full list, with m
 - **No elastic radiative tail.** It must be computed from elastic form factors and subtracted from the
   input beforehand.
 - **Peaking approximation, Stein form.** It differs from Miller's form by 10–20 % at ν ≳ E_s/3. Compared
-  with the independent Hall C code `rc-externals` on the same model, internal radiation agrees within 1 %,
-  and with target material radcor++ is 1.5–4 % higher (cause not yet found).
+  with the independent Hall C code `rc-externals` on the same model, internal radiation agrees within 0.5 %;
+  with target material radcor++ is 0.6–3.4 % higher. The difference is traced to four effects: a
+  pion-threshold cut inside `rc-externals`, the beam-energy interpolation (now done as Mo and Tsai prescribe),
+  a second-order straggling term not yet checked against Tsai's paper, and the neglect, as in Mo and Tsai, of
+  hard photons emitted by both electrons (about 1–2 % for E94-010, growing with t_before × t_after).
 - **Kinematic coverage.** The correction needs the Born cross section at lower beam energies and lower ν than
-  measured. Where the input does not cover them, radcor++ interpolates at fixed ν/E, takes zero below the
-  first point of a spectrum and constant above the last; `radcor_recipe` fills these regions with a model
-  instead.
+  measured. Between beam energies radcor++ interpolates at fixed W (Mo & Tsai p. 216; `es_interp=nufrac` gives
+  the original fixed ν/E); with beam energies 0.85 GeV apart this costs about 1 % typically and a few per cent
+  at the ends of the spectra. It takes zero below the first point of a spectrum and constant above the last;
+  `radcor_recipe` fills these regions with a model instead.
 - **Not included:** Coulomb corrections and two-photon exchange.
 - **Polarized version.** It applies the unpolarized kernels to cross-section differences.
 

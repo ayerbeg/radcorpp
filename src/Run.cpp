@@ -202,7 +202,7 @@ static int runUnpolT(const RunInput& in, const Options& opt, const RunFiles& fil
       d.spectrum = i + 1; d.point = j; d.e0 = double(sp[i].e0);
       // errors of the Born value, same formula as the main output but at these kinematics
       const double scale = d.xs_in != 0 ? d.xs_born / d.xs_in : 0.0;
-      d.stat = double(raw[i].stat[j - 1]) * scale;
+      d.stat = opt.stat_legacy ? double(raw[i].stat[j - 1]) * scale : double(raw[i].stat[j - 1] / p.softFactor);
       d.syst = std::sqrt(std::pow(double(raw[i].syst[j - 1]) * scale, 2) +
                          std::pow(std::abs(d.xs_in - d.xs_born) * in.spectra[i].rcSys, 2));
       if (opt.finite_acc) {
@@ -232,7 +232,8 @@ static int runUnpolT(const RunInput& in, const Options& opt, const RunFiles& fil
         meas[j] = p.xs_in;
         born[j] = p.xs_born;
         const T scale = born[j] / meas[j];
-        statBorn[j] = raw[i].stat[j - 1] * scale;
+        // B-10: Born = (meas - tails)/C, so d(Born) = d(meas)/C; the Fortran keeps the relative error
+        statBorn[j] = opt.stat_legacy ? raw[i].stat[j - 1] * scale : raw[i].stat[j - 1] / p.softFactor;
         const T systRC = std::abs(meas[j] - born[j]) * T(in.spectra[i].rcSys);
         T s2 = fm::sq(raw[i].syst[j - 1] * scale) + fm::sq(systRC);
         systBorn[j] = std::sqrt(s2);
@@ -320,6 +321,12 @@ static int runPolT(const RunInput& in, const Options& opt, const RunFiles& files
       born2[j] = s2.mott * s2.bornRatio[j];
     }
     const T shift = opt.collisional_loss ? T(lossOf(in.spectra[i].lossS, opt.deltas, i)) + T(lossOf(in.spectra[i].lossP, opt.deltap, i)) : T(0);
+    // Statistical error of the Born difference of configuration k at point j (B-10): input error / C,
+    // or, as the Fortran (P:567), the input error copied unchanged.
+    auto statOf = [&](int k, int j) -> T {
+      const T e = raw[i].err[k][j - 1];
+      return opt.stat_legacy ? e : e / eng[k]->results()[i][j].softFactor;
+    };
     T DS1F = 0, DS2F = 0;  // Born of configurations 1 and 2 at the output nu
     for (int j = 1; j <= np; ++j) {
       const T DS1I = s1.mott * s1.measRatio[j];
@@ -330,15 +337,15 @@ static int runPolT(const RunInput& in, const Options& opt, const RunFiles& files
       if (j == 1) { if (DS1I == T(0)) DS1F = 0; if (DS2I == T(0)) DS2F = 0; }
       const T wOut = invariantMassW(s1.es, T(in.theta), nuOut);
       out << fortranF(double(raw[i].e0), 10, 1) << fortranF(double(nuOut), 10, 1) << fortranF(double(wOut), 10, 1)
-          << fortranE(double(DS1F), 15, 5) << fortranE(double(raw[i].err[0][j - 1]), 15, 5)
-          << fortranE(double(DS2F), 15, 5) << fortranE(double(raw[i].err[1][j - 1]), 15, 5) << "\n";
+          << fortranE(double(DS1F), 15, 5) << fortranE(double(statOf(0, j)), 15, 5)
+          << fortranE(double(DS2F), 15, 5) << fortranE(double(statOf(1, j)), 15, 5) << "\n";
     }
     for (int k = 0; k < 2; ++k) {
       const auto& res = eng[k]->results()[i];
       for (int j = 1; j <= np; ++j) {
         DetailRow d = detailOf<T>(res[j]);
         d.spectrum = i + 1; d.config = k + 1; d.point = j; d.e0 = double(raw[i].e0);
-        d.stat = double(raw[i].err[k][j - 1]);  // copied unchanged, as the Fortran output does
+        d.stat = double(statOf(k, j));
         d.syst = 0;
         rows.push_back(d);
       }

@@ -47,13 +47,22 @@ struct Options {
   bool tbta_lag = false;         // B-9: Tb/Ta (COMMON) are set after the integrals of a point
                                  //      (U:497-503), so FES/FEP see the previous point's values
   bool radiate_overwrite = false; // B-4: in RADIATE mode the top spectrum model is overwritten
+  bool stat_legacy = false;      // B-10: statistical error of the Born result as in the Fortran:
+                                 //      U scales the input error by XSf/XSi (U:592), P copies it (P:567);
+                                 //      false = input error / soft factor C (the unfolding is
+                                 //      Born = (meas - tails)/C, so d(Born) = d(meas)/C)
+  bool es_interp_legacy = false; // B-11: Born model between two beam energies (E_s' tail) interpolated
+                                 //      linearly in E_s at fixed nu/E_s, as Whitney (U:969-1022);
+                                 //      false = at fixed nucleon invariant mass W, which keeps the
+                                 //      quasi-elastic and resonance peaks at their physical positions
+                                 //      (manual, "Beam-energy interpolation"). Key: es_interp=nufrac|w
 
   // --- finite-acceptance tables input/<cell>_qfs_finite_acceptance.out, by spectrum index ---
   std::vector<std::string> acc_cells;
 };
 
 // Settings of the original Fortran programs (unpolarized U or polarized P): its defects (B-1,
-// B-2, B-3, B-4, B-9) and, for U, the E94-010 collisional losses and acceptance tables. With
+// B-2, B-3, B-4, B-9, B-10, B-11) and, for U, the E94-010 collisional losses and acceptance tables. With
 // --precision float the output is then byte-identical to the Fortran. Used by "radcor --fortran".
 void setFortranDefaults(Options& opts, bool polarized);
 

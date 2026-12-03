@@ -116,7 +116,7 @@ Two points from p.~214 are used below:
     model of $\sigma$, and the procedure is iterated ([MT] \S IV.B, pp.~214--217).
 \end{itemize}
 On pp.~216--217 Mo and Tsai recommend interpolating the model \emph{along lines of constant missing mass}.
-The code does not do that (\S\ref{sec:model}).
+The original code does not do that; radcor++ does by default (\S\ref{sec:model}, B-11).
 
 \section{What the code implements: Stein Eq.~(A82)}
 \label{sec:stein}
@@ -197,7 +197,8 @@ lies on a measured spectrum, except where it crosses one. Everything in between 
   \caption[Integration strips in the $(E_s',E_p')$ plane]{The $(E_s',E_p')$ plane for E94-010. The thick bars are the measured spectra
   ($E_s$ fixed, $E_p$ varying). For the point marked by the dot ($E_s=\numstripEs$, $E_p=\numstripEp$~MeV,
   $R=\numstripR$) the code integrates the \code{BBB} strip (horizontal) and the \code{CCC} strip (vertical).
-  Between spectra the model is interpolated at fixed $\nu/E_s$ (dotted line), not at fixed missing mass as [MT] recommend.}
+  Between spectra the original code interpolates the model at fixed $\nu/E_s$ (dotted line); radcor++ by default at
+  fixed $W$, i.e.\ fixed missing mass as [MT] recommend (dash-dotted line, B-11).}
   \label{fig:kinematics}
 \end{figure}
 

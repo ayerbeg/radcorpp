@@ -174,52 +174,189 @@ Closure with the same kernel tests the numerics of the unfolding: iteration, int
   \label{fig:radbug}
 \end{figure}
 
+\FloatBarrier
+\section{Beam-energy interpolation}
+\label{sec:esinterp}
+
+The tail integral over $\Es'$ needs the Born model at incident energies where nothing was measured. For E94-010 the
+six beam energies are 0.8--0.9~GeV apart, so almost every value of the integrand comes from an interpolation between
+two spectra, or, below 862~MeV, from an extrapolation of the lowest one. The original code reads each neighbouring
+spectrum at the same $\nu/E$ and interpolates linearly in $E$ (\S\ref{sec:model}). Mo and Tsai, whose
+Eq.~(IV.2) the code solves, recommend instead to read the spectra at the same missing mass (p.~216), and give the
+procedure on p.~217: compute the missing mass of the point $(\Es',\Ep)$ from their Eq.~(IV.4), read every
+already-unfolded spectrum at that missing mass, and interpolate or extrapolate in $\Es$. The reason is that the
+quasi-elastic peak and the resonances sit at fixed $W$, not at fixed $\nu/E$: at $15.5^\circ$ the quasi-elastic peak
+is at $\nu/E\approx0.03$ for 862~MeV and $0.11$ for 3382~MeV, so a fixed-$\nu/E$ interpolation mixes the peak of one
+spectrum with the valley of the other. radcor++ follows Mo and Tsai by default (B-11): with
+$W^2=M^2+2M\nu-Q^2$ and $M$ the nucleon mass, it finds on each neighbouring spectrum the point with the same $W$,
+reads $\sigma/\sigma_{\text{Mott}}$ there with the same within-spectrum interpolation as before, and interpolates
+linearly in $\Es$. Only the place where the neighbouring spectra are read changes. The original choice remains
+available as \code{es\_interp=nufrac}.
+
+A physics argument is not a test, so both variables were tested with radcor++ alone, on Born models whose true value
+is known everywhere. A model $\sigma(E,E')$ is tabulated on a 2.5~MeV grid in $\nu$, once at the six E94-010 beam
+energies, restricted to the $E'$ range actually measured in each spectrum, and once at a beam energy every 25~MeV from
+300~MeV upwards. Both sets are radiated by radcor++ at the measured kinematics of the spectra at 862, 1717, 2580 and
+3382~MeV, with the real thicknesses. On the dense set the interpolation variable no longer matters: fixed $\nu/E$ and
+fixed $W$ agree to 0.05\%, and a grid twice as coarse changes the result by at most 0.2\%. The dense result is
+therefore the reference. Two models were used, because a single model could favour one variable by accident: the
+Bosted--Mamyan $^3$He model as tabulated by \code{rc-externals} (only its Born cross section is used, nothing of its
+radiative correction), and an analytic toy with a quasi-elastic peak of Fermi width, three resonance regions and a
+continuum (\code{doc/manual/scripts/esinterp.py}, rerun with \code{make esinterp-figure}). The toy is not meant to be
+accurate; its peaks are where the physics puts them, its strengths are within a factor of two to three of the
+Bosted--Mamyan ones, and it differs from that model in every detail.
+
+\begin{table}[htb]
+\centering\small
+\caption{Radiated cross section from the six E94-010 beam energies against the dense-grid reference:
+median / maximum of $|$deviation$|$ in \%, over the measured points of each spectrum except the first (the first
+point sits on the spectrum's own low-$\nu$ edge, \S\ref{sec:edge}, identical for both variables).}
+\label{tab:esinterp}
+\begin{tabular}{@{}r cc cc@{}}
+\toprule
+ & \multicolumn{2}{c}{Bosted--Mamyan model} & \multicolumn{2}{c}{toy model} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+$E_0$ [MeV] & fixed $\nu/E$ & fixed $W$ & fixed $\nu/E$ & fixed $W$ \\
+\midrule
+862    & 2.90 / 5.4 & 0.76 / 3.6 & 3.41 / 5.1 & 0.55 / 1.3 \\
+1716.9 & 0.52 / 3.1 & 0.73 / 1.5 & 0.57 / 1.6 & 0.82 / 1.4 \\
+2580.5 & 0.64 / 6.1 & 0.49 / 1.6 & 0.20 / 2.4 & 0.57 / 2.9 \\
+3381.8 & 0.72 / 8.3 & 0.36 / 2.1 & 0.65 / 1.9 & 0.32 / 3.5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\linewidth]{figures/esinterp.pdf}
+  \caption[Beam-energy interpolation test]{Radiated cross section from the six E94-010 beam energies over the
+  dense-grid reference, minus one, for the toy model: fixed $\nu/E$ (Fortran) and fixed $W$ (radcor++ default). The
+  dotted line is the dense grid with fixed $\nu/E$; it lies on zero, so the reference does not depend on the variable.}
+  \label{fig:esinterp}
+\end{figure}
+
+The two models agree on what matters (Table~\ref{tab:esinterp}, Fig.~\ref{fig:esinterp}). Below the lowest beam
+energy, at 862~MeV, fixed $W$ is better by a factor of four to six in both models: the scaling extrapolation at fixed
+$\nu/E$ moves the quasi-elastic peak and underestimates the tail by 2--5\% over the whole spectrum. In the
+quasi-elastic and resonance region of the other spectra, fixed $\nu/E$ misplaces the quasi-elastic peak and errs by
+0.3--5\%, where fixed $W$ stays within about 1\%. At the high-$\nu$ end of the 2580 and 3382~MeV spectra both
+variables err by 1--6\%, and which one is closer depends on the model: there the lower spectrum was not measured at
+the required $W$ (nor at the required $\nu/E$), and both variables extrapolate. That residual is a coverage
+problem, not a choice of variable, and no interpolation rule can remove it. The radiated cross section is the
+quantity tested here; in unfolding the error of the tails is divided by the soft factor and enhanced where the tails
+are a large part of the measured cross section, so the unfolded Born moves more. On the clean E94-010 unfolding the
+choice of variable changes the Born by \numesimed\% (median) and up to \numesimax\%, and \numesifrac\% of the points move by
+more than 2\%. The largest changes are at the 862~MeV quasi-elastic peak and at the high-$\nu$ ends.
+
+\begin{notebox}[What to do in practice]
+With beam energies as sparse as E94-010's, the interpolation between spectra is a systematic error of the radiative
+correction, of order 1\% typically and several per cent at the edges, whatever the variable. Fixed $W$ is the better
+default where the spectra overlap in $W$, and it is what Mo and Tsai prescribe. Where they do not overlap, the only
+remedy is a model that fills the missing beam energies, as in the procedure of Chapter~\ref{ch:recipe}: with a beam
+energy every 25~MeV the interpolation error is below 0.2\% for either variable. Running once with
+\code{es\_interp=nufrac} shows where a result depends on the interpolation; the difference is an indicator, not a bound.
+\end{notebox}
+
+\FloatBarrier
 \section{Comparison with an independent code}
 \label{sec:externals}
 
 The closure test cannot tell whether the radiating formula is right. As a first independent check, radcor++ was
 compared with \code{rc-externals}, the inclusive radiative-correction code of Jefferson Lab Hall~C (a descendant of
-the SLAC E140 code of S.~Dasu, maintained by P.~Bosted and others). That code folds only: it radiates its built-in
-Born model and returns, separately, the radiated elastic tail, the radiated quasi-elastic part and the radiated
-inelastic part. Its internal radiation uses the equivalent-radiator method as radcor++ does; its external radiation is
-integrated over the position of the vertex in the target.
+the SLAC E140 code of S.~Dasu, maintained by P.~Bosted and others). The two codes are not two versions of one
+calculation. They compute the same quantity, the inclusive radiated cross section, over the same kinematics, with
+different approximations, and \code{rc-externals} serves here as a reference to learn from, not as a target to be
+matched: nothing in radcor++ has been changed to agree with it. \code{rc-externals} folds only: it radiates its
+built-in Born model and returns, separately, the radiated elastic tail, the radiated quasi-elastic part and the
+radiated inelastic part. Its internal radiation uses the equivalent-radiator method, as radcor++ does. Its external
+radiation follows Tsai's straggling formulas~(RMP~46, 815, 1974), integrated over the position of the vertex in the
+target, and it computes the region where both electrons emit a hard photon as a double integral, which the peaking
+formula of Stein A82 used by radcor++ approximates.
 
 \paragraph{Setup.} $^3$He at $15.5^\circ$, the six E94-010 beam energies, 60 points per spectrum from $x=3$ to the end
 of the E94-010 range. \code{rc-externals} computes the Born cross section from its Bosted--Mamyan model and radiates it
 with the E94-010 material placed before and after a negligibly thin target; its radiated elastic tail is left out,
-because radcor++ has none. radcor++ (default settings)
-radiates the same Born cross section with the same material. Unfolding is tested by giving radcor++ the
-\code{rc-externals} radiated spectra and comparing with the \code{rc-externals} Born cross section.
+because radcor++ has none. radcor++ (default settings) radiates the same Born cross section with the same material.
+Unfolding is tested by giving radcor++ the \code{rc-externals} radiated spectra and comparing with the
+\code{rc-externals} Born cross section. The scripts and patched copies of \code{rc-externals} used below are kept in the
+project area (\code{validation/externals}), outside the radcor++ repository; the original \code{rc-externals} source is
+not modified.
 
 \begin{table}[htb]
 \centering\small
-\caption{radcor++ radiated over \code{rc-externals} radiated, minus one: median over each spectrum, in \%. The first one
-to three points of each spectrum are dominated by the edge of radcor++'s model (zero below the first point) and differ
+\caption{radcor++ radiated over \code{rc-externals} radiated, minus one: median over each spectrum, in \%, with the
+default fixed-$W$ interpolation and, in parentheses, with the original fixed-$\nu/E$ one (B-11). The first one to
+three points of each spectrum are dominated by the edge of radcor++'s model (zero below the first point) and differ
 by 10--40\%.}
 \label{tab:externals}
 \begin{tabular}{@{}rrrr@{}}
 \toprule
 $E_0$ [MeV] & $t_a$ [r.l.] & internal only & internal + external \\
 \midrule
-862    & 0.042 & $-2.2$ & $-1.7$ \\
-1716.9 & 0.075 & $+0.8$ & $+3.9$ \\
-2580.5 & 0.037 & $+0.6$ & $+2.4$ \\
-3381.8 & 0.075 & $+0.2$ & $+2.6$ \\
-4238.6 & 0.042 & $+0.2$ & $+1.6$ \\
-5058.2 & 0.037 & $+0.1$ & $+1.6$ \\
+862    & 0.042 & $+0.3$ ($-2.2$) & $+1.8$ ($-1.7$) \\
+1716.9 & 0.075 & $-0.1$ ($+0.8$) & $+3.4$ ($+3.9$) \\
+2580.5 & 0.037 & $-0.2$ ($+0.6$) & $+1.1$ ($+2.4$) \\
+3381.8 & 0.075 & $-0.3$ ($+0.2$) & $+2.1$ ($+2.6$) \\
+4238.6 & 0.042 & $-0.4$ ($+0.2$) & $+0.6$ ($+1.6$) \\
+5058.2 & 0.037 & $-0.5$ ($+0.1$) & $+0.9$ ($+1.6$) \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\paragraph{Results} (Table~\ref{tab:externals}).
-\begin{itemize}
-  \item \textbf{Internal radiation agrees within 1\%} above 1.7~GeV (2\% at 862~MeV).
-  \item \textbf{With the material in place radcor++ is 1.5--4\% higher}, more where the material after the target is
-    thicker. Unfolding the \code{rc-externals} spectra gives Born cross sections lower by the same amounts, so the
-    difference is in the radiating formula, not in the unfolding.
-  \item The difference is \emph{not} explained by the ionisation term (computing $\xi$ for helium, for aluminium, or
-    switching it off moves it by less than 0.5\%), by $b$ ($4/3$ to 1.40: less than 0.5\%), or by the $\nu$ spacing (a
-    denser grid changes it little). Its cause is not yet known, and it is not known which code is closer to the truth.
-    Until it is understood, 1.5--4\% should be quoted as a systematic error of the external part of the radiative
-    correction.
-\end{itemize}
+\paragraph{Overall agreement} (Table~\ref{tab:externals}). With internal radiation only, the two codes agree within
+0.5\% at every beam energy. With the fixed-$\nu/E$ interpolation of the original code the 862~MeV spectrum was off by
+2.2\%; that difference was the extrapolation below the lowest beam energy (\S\ref{sec:esinterp}), and it disappeared
+when the interpolation was changed for its own reasons, not to match \code{rc-externals}. With the material in place
+radcor++ is 0.6--3.4\% higher, more where the material after the target is thicker. Unfolding the \code{rc-externals}
+spectra gives Born cross sections 0.3--3.4\% lower (medians), with the sign expected from the folding, so the
+difference lies in the radiating formula, not in the unfolding procedure. Varying the ionisation term ($\xi$ for helium, for aluminium, or switched off) or $b$ ($4/3$ to 1.40)
+moves it by less than 0.5\%.
+
+\paragraph{Where the difference comes from.} The 1717~MeV spectrum, which has the thickest material after the target
+($t_a=0.075$) and the largest difference, was taken apart. A copy of \code{rc-externals} was instrumented to print its
+four contributions separately (both photons soft, one hard photon after the scattering, one hard photon before, hard
+photons on both sides), patched copies switched individual features off, and the material was varied before and
+after the target, separately and together. The points above the pion threshold ($\nu\ge227$~MeV) are compared;
+there radcor++ is 2.1--7.1\% above \code{rc-externals}. Four effects account for this.
+
+The first is a choice made by \code{rc-externals}. Its inelastic Born model, smeared over the Fermi motion, is non-zero
+below the nuclear pion-production threshold, at 9--34\% of the total Born cross section for $\nu=100$--230~MeV, but its
+tail integrals for the inelastic part stop at that threshold. Its radiated cross section therefore leaves out the
+radiation from strength that its own Born cross section contains. radcor++ integrates whatever Born cross section it
+is given. When the inelastic Born given to radcor++ is set to zero below the threshold, as \code{rc-externals}
+effectively does inside its integrals, the difference drops to 0.0--2.1\%. Which treatment is right depends on
+whether that sub-threshold strength is physical; a pion cannot be produced below threshold, so it is an artefact of
+the smearing, and the inconsistency is between the \code{rc-externals} Born model and its own integration limits. No
+change to radcor++ follows from it.
+
+The second is the beam-energy interpolation of radcor++ (\S\ref{sec:esinterp}). Replacing the six beam energies by a
+beam energy every 25~MeV changes the comparison by at most 0.9\% with the default fixed-$W$ interpolation (with the
+original fixed-$\nu/E$ one it was up to 3\%), giving $-0.3$ to $+2.7\%$.
+
+The third is a second-order term in the external bremsstrahlung of \code{rc-externals}, a factor
+$1+0.5772\,bt-0.62\,(bt)^2$, where Stein A82 keeps only the linear term. Removing the quadratic term from
+\code{rc-externals} lowers its radiated cross section by 0.3--0.7\% and leaves $-1.0$ to $+2.1\%$. The factor looks like
+the expansion of $1/\Gamma(1+bt)$ from Tsai's straggling formula, whose exact second-order coefficient is $-0.656$, not
+$-0.62$; this has not yet been checked against Tsai's paper \tagU, and nothing in radcor++ depends on it until it is.
+
+The fourth is what remains: both electrons emitting a hard photon (region~IV of Mo and Tsai, Fig.~3 on p.~216).
+\code{rc-externals} integrates this region; the peaking formula of radcor++ neglects it, as Mo and Tsai state on
+p.~214 and p.~216. The thickness scan isolates it: with external radiation only, the difference with material on both
+sides exceeds the sum of the differences with the same material on one side at a time by 2.5\% for $t_b=0.05$,
+$t_a=0.075$ and by 7.8\% when both are doubled, roughly in proportion to the product $t_b t_a$, as expected for a region
+where each electron radiates once. Mo and Tsai estimate the error of neglecting region~IV as
+$\sim[(bT/2)\ln(\Es/\Delta)]^2$ (p.~216), but the numbers they quote with it (0.16\% and 0.22\% for $T=0.03$, 10~GeV,
+$\Delta=15$ and 5~MeV) are ten times smaller than the formula as printed gives, while their ratio matches; one of the
+two is misprinted, and which one is unknown \tagU. For E94-010 ($t_b\approx0.008$ before the target, plus the internal
+equivalent radiator $t_r\approx0.02$ on each side) the term is of order 1--2\%, consistent with what remains after the
+first three effects ($-1.0$ to $+2.1\%$). For thick targets, or thick material on both sides, it is the dominant
+limitation of the peaking formula.
+
+\paragraph{Conclusion.} Without the target material, radcor++ and \code{rc-externals} agree within 0.5\%. With it,
+the difference at 1717~MeV, where it is largest, is accounted for by four identified effects, of which one is a choice inside
+\code{rc-externals} (the pion-threshold cut), one was a limitation of the original radcor that radcor++ now treats as
+Mo and Tsai prescribe (the beam-energy interpolation), one is an open question about a second-order term, and one is
+a known approximation of the peaking formula (region~IV), small for thin material before the target and growing
+with $t_b t_a$. The last two set the scale of the systematic error of the external correction: about 1--2\% for
+E94-010, more for thick targets. Computing region~IV in radcor++ as an optional term, so that its size can be
+reported rather than estimated, is the natural next step.

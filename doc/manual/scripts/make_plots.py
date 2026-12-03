@@ -178,7 +178,14 @@ def fig_kinematics():
     # lines of constant nu/E through the point (interpolation path of FTCS)
     x = np.linspace(400, 5300, 10)
     ax.plot(x, x * (Ep / Es), color=INK2, lw=0.7, ls=":")
-    ax.text(950, 950 * Ep / Es + 50, r"fixed $\nu/E_s$ (interpolation)", fontsize=7, color=INK2, rotation=27)
+    ax.text(950, 950 * Ep / Es + 50, r"fixed $\nu/E_s$ (Fortran)", fontsize=7, color=INK2, rotation=27)
+    # line of constant nucleon invariant mass W through the same point (radcor++ default, Mo-Tsai p. 216)
+    MN = 938.919
+    w2 = MN ** 2 + 2 * MN * (Es - Ep) - 4 * Es * Ep * s2
+    x = np.linspace(1500, 5300, 50)
+    ax.plot(x, (x + (MN ** 2 - w2) / (2 * MN)) / (1 + 2 * x * s2 / MN), color=INK, lw=0.9, ls="-.")
+    ax.text(4400, (4400 + (MN ** 2 - w2) / (2 * MN)) / (1 + 2 * 4400 * s2 / MN) - 330, r"fixed $W$ (default)",
+            fontsize=7, color=INK, rotation=22)
     ax.set_xlim(0, 5400); ax.set_ylim(0, 5100)
     ax.set_xlabel(r"incident energy at the vertex $E_s'$ [MeV]")
     ax.set_ylabel(r"scattered energy at the vertex $E_p'$ [MeV]")
@@ -339,6 +346,7 @@ SWITCHES = [
     ("sw_del_overwrite_0", "", r"B-2: del_overwrite=0"),
     ("sw_spline_bug_0", "", r"B-3: spline_bug=0"),
     ("sw_tbta_lag_0", "", r"B-9: tbta_lag=0"),
+    ("sw_es_interp_w", "", r"B-11: es_interp=w"),
     ("sw_ejsz_cap_1", "", r"ejsz_cap=1"),
     ("sw_b_1.357", "", r"b=1.357 (Stein A45)"),
     ("sw_legacy_0", "", r"legacy=0 (all fixes)"),
@@ -360,7 +368,7 @@ def fig_switches():
     base = ud("legacy_double")
     E = spectra_of(base["e0"])
     nr = len(SWITCHES)
-    fig, axs = plt.subplots(nr, 6, figsize=(W1, 7.8), sharey="row", sharex="col")
+    fig, axs = plt.subplots(nr, 6, figsize=(W1, 8.0), sharey="row", sharex="col")
     rows = []
     for k, (name, _, title) in enumerate(SWITCHES):
         d = ud(name)
@@ -387,6 +395,16 @@ def fig_switches():
         for t, mean, mx in rows:
             f.write(f"\\texttt{{{t.split(': ')[-1].replace('_', chr(92) + '_')}}} & {mean:+.2f} & {mx:.2f} \\\\\n")
 
+
+
+def esinterp_numbers():
+    """B-11 on the clean E94-010 unfolding: Born with fixed W (default) vs fixed nu/E (Fortran)."""
+    a, b = det("clean_nocl"), det("clean_nocl_nufrac")
+    m = (a["xs_born"] > 0) & (b["xs_born"] > 0)
+    r = pct(abs(a["xs_born"][m] / b["xs_born"][m] - 1))
+    NUMS["esimed"] = f"{np.median(r):.1f}"
+    NUMS["esimax"] = f"{r.max():.0f}"
+    NUMS["esifrac"] = f"{100 * np.mean(r > 2):.0f}"
 
 
 def fig_precision():
@@ -617,7 +635,8 @@ def det_path(path):
 if __name__ == "__main__":
     os.makedirs(FIG, exist_ok=True)
     for f in (fig_spectra, fig_kinematics, fig_born_rc, fig_decomp, fig_cute, fig_numerics, fig_switches,
-              fig_precision, fig_official, fig_pairing, fig_finiteacc, fig_closure, fig_pol, fig_kernel, fig_concept, fig_mini):
+              fig_precision, fig_official, fig_pairing, fig_finiteacc, fig_closure, fig_pol, fig_kernel, fig_concept, fig_mini,
+              esinterp_numbers):
         f()
     with open(os.path.join(FIG, "numbers.tex"), "w") as fo:
         for k, v in sorted(NUMS.items()):
