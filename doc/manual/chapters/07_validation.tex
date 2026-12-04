@@ -95,7 +95,9 @@ comparable to some of the bugs below. Use \code{--precision double} for any new 
 \label{sec:cute}
 
 Physically the result must not depend on $\Delta$ (\code{CUTE}): moving it shifts strength between the soft factor and the
-tails. Figure~\ref{fig:cutepoint} shows this for one mid-spectrum point: the three terms change by tens of percent
+tails. Mo and Tsai state the condition for this to hold with their formula: $\Delta$ must be ``small enough so that the
+variation of the cross section is negligible within this interval but large enough so that the neglect of region IV
+is justified'', and with resonance widths of about 100~MeV they recommend $\Delta<15$~MeV (p.~216). Figure~\ref{fig:cutepoint} shows this for one mid-spectrum point: the three terms change by tens of percent
 between $\Delta=5$ and 20~MeV, but the Born result moves by only \numcutepoint\%.
 
 Over the whole data set it does not hold everywhere (Fig.~\ref{fig:cute}). Relative to $\Delta=10$~MeV:
@@ -111,9 +113,22 @@ $\Delta=20$ MeV & \numcutetwozeromed\% & \numcutetwozerorest\% & \numcutetwozero
 \end{tabular}
 \end{center}
 The large values at the beginning of each spectrum come from the model edge (\S\ref{sec:edge}) \tagE: there
-\code{BBB}${}={}$\code{CCC}${}=0$, so nothing compensates the $\Delta$ dependence of CFACT. The scatter in the middle
-of the spectra comes from the point-to-point noise of the model, which the tails integrate differently for different
-$\Delta$.
+\code{BBB}${}={}$\code{CCC}${}=0$, so nothing compensates the $\Delta$ dependence of CFACT.
+
+Earlier versions of this manual attributed the rest of the $\Delta$ dependence to the point-to-point noise of the
+unfolded model. That explanation is incomplete. To separate the two, a smooth model with no noise at all (the toy
+$^3$He Born of \S\ref{sec:esinterp}) was folded at the first four E94-010 beam energies with $\Delta=1.25$, 5, 10 and
+20~MeV and fine Simpson settings, and each result was compared with the one for $\Delta=1.25$~MeV. The 90th
+percentile of the difference is 1.06\%, 2.1\% and 4.1\% for $\Delta=5$, 10 and 20~MeV: it doubles each time $\Delta$
+doubles \tagE. A dependence that is linear in $\Delta$ is what one expects from the way the formula treats the soft
+photons. Below $\Delta$ it takes the Born cross section at the point itself, as if it were constant over an energy
+interval $\Delta$; this is the condition of Mo and Tsai quoted above \tagE. It misses a term proportional to $\Delta$
+times the logarithmic slope of the cross section; the exact form of that term has not been derived here \tagP.
+The difference is largest where the cross section changes fastest. Between $\Delta=10$ and 20~MeV it reaches about
+3\% on the flanks of the quasi-elastic peak and 16\% within a few tens of MeV of the threshold, while it stays between
+0.02 and 0.8\% on the smooth parts of the spectrum. Noise in real data adds to this, but it is not the main cause. The practical consequence is that
+the $\Delta$ dependence must be quoted as a systematic error of the radiative correction (Ph-2a). The test
+\code{physics\_delta\_toy} checks the linear scaling on every build (\S\ref{sec:autotests}).
 
 \begin{figure}[htb]
   \centering
@@ -142,14 +157,15 @@ Procedure:
   \item fold it with the same kernel (\code{radiate=1}, \code{radiate\_overwrite=0});
   \item unfold the folded spectra again.
 \end{enumerate}
-Result: median deviation \numclosmed\%, maximum \numclosmax\% (Fig.~\ref{fig:closure}).
+Result: median deviation \numclosmed\%, maximum \numclosmax\% over all points, the edges of the spectra included
+(Fig.~\ref{fig:closure}). The closure is exact to the precision of the iteration.
 
-The maximum sits on the first one or two points of each spectrum. Its cause is established \tagE. In unfolding,
-the Born value at a point is computed directly. In folding, the soft term uses the model value \emph{interpolated} by
-\code{TERP} at the same point. On the first two intervals \code{TERP} adds $10^{-5}$ to the denominator. Relative to the
-point spacing in $\nu/E$ this is $10^{-5}/0.00116=0.86\%$ at 862~MeV and $10^{-5}/0.0099=0.10\%$ at 5058~MeV, which is
-exactly the size of the residuals. The same bias enters the tail integrals of the normal unfolding near each
-spectrum's start. It is not yet switchable.
+With the original's interpolation (\code{terp\_offset=1}, B-12) the maximum is 0.85\%, on the first one or two points
+of each spectrum. The reason is established \tagE. In unfolding, the Born value at a point is computed directly. In
+folding, the soft term uses the model value \emph{interpolated} by \code{TERP} at the same point, and on the first two
+intervals \code{TERP} adds $10^{-5}$ to the denominator. Relative to the point spacing in $\nu/E$ this is
+$10^{-5}/0.00116=0.86\%$ at 862~MeV and $10^{-5}/0.0099=0.10\%$ at 5058~MeV, which is exactly the size of the
+residuals. Without the offset the residual is gone, which is what identified it.
 
 \begin{notebox}[What closure does and does not test]
 Closure with the same kernel tests the numerics of the unfolding: iteration, interpolation and integration. It does
@@ -162,7 +178,8 @@ Closure with the same kernel tests the numerics of the unfolding: iteration, int
   \centering
   \includegraphics[width=\linewidth]{figures/closure.pdf}
   \caption[Closure test]{Closure: unfold(radiate($\sB$))$/\sB-1$ with the same kernel (\code{legacy=0}), one panel per
-  beam energy. The residual sits on the first points of each spectrum (\code{TERP} offset).}
+  beam energy. With the original's \code{TERP} offset (B-12) the residual would reach 0.85\% on the first points of each
+  spectrum; without it the closure is exact.}
   \label{fig:closure}
 \end{figure}
 
@@ -270,11 +287,11 @@ matched: nothing in radcor++ has been changed to agree with it. \code{rc-externa
 built-in Born model and returns, separately, the radiated elastic tail, the radiated quasi-elastic part and the
 radiated inelastic part. Its internal radiation uses the equivalent-radiator method, as radcor++ does. Its external
 radiation follows Tsai's straggling formulas~(RMP~46, 815, 1974), integrated over the position of the vertex in the
-target, and it computes the region where both electrons emit a hard photon as a double integral, which the peaking
-formula of Stein A82 used by radcor++ approximates.
+target, and it computes the case where the electron emits a hard photon both before and after the scattering as a
+double integral; the peaking formula of Stein A82 used by radcor++ neglects that case.
 
-\paragraph{Setup.} $^3$He at $15.5^\circ$, the six E94-010 beam energies, 60 points per spectrum from $x=3$ to the end
-of the E94-010 range. \code{rc-externals} computes the Born cross section from its Bosted--Mamyan model and radiates it
+\paragraph{Setup.} $^3$He at $15.5^\circ$, the six E94-010 beam energies, 60 points per spectrum, from the $^3$He elastic
+limit (Bjorken $x=3$) to the end of the E94-010 range. \code{rc-externals} computes the Born cross section from its Bosted--Mamyan model and radiates it
 with the E94-010 material placed before and after a negligibly thin target; its radiated elastic tail is left out,
 because radcor++ has none. radcor++ (default settings) radiates the same Born cross section with the same material.
 Unfolding is tested by giving radcor++ the \code{rc-externals} radiated spectra and comparing with the
@@ -339,12 +356,13 @@ $1+0.5772\,bt-0.62\,(bt)^2$, where Stein A82 keeps only the linear term. Removin
 the expansion of $1/\Gamma(1+bt)$ from Tsai's straggling formula, whose exact second-order coefficient is $-0.656$, not
 $-0.62$; this has not yet been checked against Tsai's paper \tagU, and nothing in radcor++ depends on it until it is.
 
-The fourth is what remains: both electrons emitting a hard photon (region~IV of Mo and Tsai, Fig.~3 on p.~216).
+The fourth is what remains: events in which the electron emits a hard photon both before and after the scattering
+(region~IV of Mo and Tsai, Fig.~3 on p.~216).
 \code{rc-externals} integrates this region; the peaking formula of radcor++ neglects it, as Mo and Tsai state on
 p.~214 and p.~216. The thickness scan isolates it: with external radiation only, the difference with material on both
 sides exceeds the sum of the differences with the same material on one side at a time by 2.5\% for $t_b=0.05$,
 $t_a=0.075$ and by 7.8\% when both are doubled, roughly in proportion to the product $t_b t_a$, as expected for a region
-where each electron radiates once. Mo and Tsai estimate the error of neglecting region~IV as
+where the electron radiates once on each side. Mo and Tsai estimate the error of neglecting region~IV as
 $\sim[(bT/2)\ln(\Es/\Delta)]^2$ (p.~216), but the numbers they quote with it (0.16\% and 0.22\% for $T=0.03$, 10~GeV,
 $\Delta=15$ and 5~MeV) are ten times smaller than the formula as printed gives, while their ratio matches; one of the
 two is misprinted, and which one is unknown \tagU. For E94-010 ($t_b\approx0.008$ before the target, plus the internal
@@ -360,3 +378,49 @@ a known approximation of the peaking formula (region~IV), small for thin materia
 with $t_b t_a$. The last two set the scale of the systematic error of the external correction: about 1--2\% for
 E94-010, more for thick targets. Computing region~IV in radcor++ as an optional term, so that its size can be
 reported rather than estimated, is the natural next step.
+
+\FloatBarrier
+\section{Tests run on every build}
+\label{sec:autotests}
+
+The checks of this chapter were made once, by hand, with the scripts of the manual. A check made once protects the
+result only until the next change of the code. The most important ones therefore also run automatically:
+\code{ctest --test-dir build} runs eight tests in about a minute, and a change that breaks any of them is seen at
+once. The tests fall into two groups, and the difference between them matters.
+
+The first group checks that radcor++ still does what the original Fortran does. \code{parity\_fortran} runs
+radcor++ with \code{--fortran} on the E94-010 inputs and requires the output to be byte-identical to the stored output
+of the original programs, unpolarized and polarized. \code{fortran\_rebuild} (only if gfortran is installed) builds the
+Fortran from the sources shipped with radcor++, checks that it still produces those stored outputs, and that radcor++
+reproduces it. \code{input\_formats} and \code{python\_interface} check that every input format and the Python
+interface give the same result as the command line. These tests prove fidelity to the original, defects included;
+they say nothing about whether the original is right.
+
+The second group, in \code{tests/test\_physics.py}, checks properties that a correct result must have whatever code
+produced it. They run with the radcor++ defaults, without the E94-010-specific collisional-loss shift and acceptance
+factor. Their tolerances were set from the measured values below, with a margin, and each was checked to fail when the
+property it guards is broken.
+\begin{description}[leftmargin=1.5em]
+  \item[\code{physics\_closure}.] The E94-010 data are unfolded, the resulting Born cross section is folded with the
+    same kernel, and the folded spectra are unfolded again; the result must be the Born cross section one started
+    from, on every point including the edges of the spectra. Measured: median $<10^{-4}\%$, maximum 0.0005\%; limits
+    0.01\% and 0.05\%. With the original's \code{TERP} offset switched back on (B-12) the maximum is 0.85\% and the test
+    fails, as it should. Like every closure test, it checks the iteration, the interpolation and the integration, not
+    the kernel itself (\S\ref{sec:closure}).
+  \item[\code{physics\_simpson}.] The E94-010 unfolding with 400 Simpson intervals and a 0.25~MeV step must agree
+    with the default (80 intervals, 1~MeV). Measured, excluding the first three points of each spectrum: median
+    0.010\%, maximum 0.35\%; limits 0.03\% and 0.6\%.
+  \item[\code{physics\_delta\_toy}.] The smooth toy model is folded with $\Delta=1.25$, 5, 10 and 20~MeV
+    (\S\ref{sec:cute}). The 90th percentile of the deviation from $\Delta=1.25$~MeV must stay below 3\% at
+    $\Delta=10$~MeV (measured 2.1\%), and must double when $\Delta$ doubles: the ratios 10/5 and 20/10 must lie
+    between 1.6 and 2.4 (measured 1.98 and 1.93). This checks that the $\Delta$ dependence keeps the form expected
+    from the first-order treatment of the soft photons; a numerical error would break the scaling.
+  \item[\code{physics\_delta\_data}.] The E94-010 unfolding with $\Delta=5$ and 20~MeV against 10~MeV, excluding the
+    first three points: the median deviation must stay below 0.8\% and the 95th percentile below 10\% (measured 0.49\%
+    and 3.7\% for 5~MeV, 0.59\% and 8.0\% for 20~MeV). This is a guard against the dependence growing, not a proof of
+    correctness: the tolerated values are the documented size of a known limitation (Ph-2a).
+\end{description}
+What is \emph{not} run on every build: the comparison with \code{rc-externals} (it needs that code, built
+separately), the Monte Carlo check of the statistical errors (\S\ref{sec:recipe-stat}; several minutes), and the
+beam-energy interpolation study (\S\ref{sec:esinterp}; about five minutes). They are reproduced with the scripts
+named in their sections.

@@ -13,16 +13,17 @@ it sits in an analysis.
     (structure functions, form factors, resonance models, MAID, \ldots), and it is the number an experiment publishes.
   \item[Radiated cross section $\sR$.] What the spectrometer actually counts. On its way the electron can emit real
     photons, both before and after the hard scattering, and it loses energy by ionisation in the target and windows. The
-    spectrometer measures only the beam energy $E$ (known from the accelerator) and the final energy $E'$ (from the
-    spectrometer). An event recorded at $(E,E')$ may really have scattered at a lower incident energy, because a photon
-    was emitted before the vertex, or at a higher scattered energy, because a photon was emitted after it. The
+    experiment knows only two energies: the beam energy $E$, from the accelerator, and the final energy $E'$, from the
+    spectrometer. An event recorded at $(E,E')$ may really have scattered at a lower incident energy, because a photon
+    was emitted before the scattering point (the \emph{vertex}), or at a higher scattered energy, because a photon was
+    emitted after it. The
     measured cross section at $(E,E')$ is therefore a \emph{mixture} of Born cross sections at many kinematics.
 \end{description}
 
 Figure~\ref{fig:concept} shows the difference on real spectra. Radiation does two things:
 \begin{itemize}
-  \item it \textbf{lowers the peaks}: some of the events that belong to the quasi-elastic or $\Delta$ peak are recorded
-    elsewhere, because a photon carried energy away;
+  \item it \textbf{lowers the peaks}: some of the events that belong to the quasi-elastic peak or to the $\Delta(1232)$
+    resonance (see the glossary) are recorded elsewhere, because a photon carried energy away;
   \item it \textbf{adds radiative tails}: every peak spreads strength towards larger energy loss $\nu=E-E'$. The tails
     of all the peaks at lower $\nu$ pile up, so the region above the peaks (the dip, the deep-inelastic region) is filled
     in. At high $\nu$ the measured cross section can be almost twice the Born one.
@@ -45,7 +46,8 @@ The step from Born to radiated is described by an integral. Writing it schematic
 \end{equation*}
 \begin{itemize}
   \item The first term is the Born cross section at the \emph{same} kinematics, reduced by a factor $C<1$. It accounts
-    for the events where only very soft photons (or none) were emitted, together with the virtual (loop) corrections.
+    for the events where only very soft photons (or none) were emitted, together with the virtual corrections (see
+    the glossary).
   \item The second term collects events where a photon of energy $E-E_1$ was radiated \emph{before} the scattering:
     the electron scattered at a lower energy $E_1$.
   \item The third term collects events where a photon of energy $E_1'-E'$ was radiated \emph{after} the scattering:
@@ -165,7 +167,7 @@ to make them (radiated, tuned to the data) and how much the result then depends 
   \node[st, below=8mm of e] (f) {Born $\sigma$\\$\to$ physics};
   \foreach \x/\y in {a/b, b/c, c/d, d/e, e/f} \draw[arr] (\x) -- (\y);
 \end{tikzpicture}
-\caption[Place of the radiative correction in an analysis]{Place of the radiative correction in an inclusive-cross-section analysis
+\caption[Place of the radiative correction in an analysis]{Place of the radiative correction in an inclusive-cross-section analysis.
 The steps before radcor++ are the experiment's responsibility; radcor++ does not check them.}
 \label{fig:chain}
 \end{figure}
@@ -179,9 +181,25 @@ The steps before radcor++ are the experiment's responsibility; radcor++ does not
   \item[$E'$, $E_p$] Scattered electron energy ($p$ for ``prime'').
   \item[$\nu$] Energy transfer $E-E'$. Spectra in the input are given as functions of $\nu$.
   \item[$Q^2$] Four-momentum transfer squared, $4EE'\sin^2(\theta/2)$ (electron mass neglected).
-  \item[$W$] Invariant mass of the hadronic final state; used only in printouts.
+  \item[$W$, missing mass] Invariant mass of everything produced besides the scattered electron,
+    $W^2=M^2+2M\nu-Q^2$ with $M$ the nucleon mass. Mo and Tsai call it the missing mass $M_f$. The quasi-elastic peak
+    and the resonances sit at fixed $W$; radcor++ uses this when it interpolates between beam energies
+    (\S\ref{sec:esinterp}).
+  \item[Bjorken $x$] $x=Q^2/(2M\nu)$. For scattering off a free nucleon $x\le1$; on a nucleus of $A$ nucleons $x$ can
+    reach $A$ (the elastic peak of $^3$He is at $x=3$). The quasi-elastic peak is near $x=1$.
+  \item[Elastic peak, elastic line, elastic threshold] Elastic scattering leaves the nucleus intact, so $E'$ is fixed by
+    $E$ and $\theta$. It is the largest $E'$ (smallest $\nu$) possible at a given beam energy: below that $\nu$ the
+    cross section is zero. In the $(E,E')$ plane these points form the ``elastic line''.
+  \item[Quasi-elastic peak] Scattering off a single nucleon inside the nucleus, which is knocked out. It is a broad peak
+    near $\nu\approx Q^2/2M$, smeared by the motion of the nucleons in the nucleus (Fermi motion).
+  \item[Resonances; $\Delta(1232)$; dip] At larger $\nu$ the nucleon is excited into short-lived states (resonances),
+    seen as peaks at fixed $W$; the first and strongest is the $\Delta(1232)$. The valley between the quasi-elastic
+    peak and the $\Delta$ is the ``dip''. Above the resonances lies the deep-inelastic region, a smooth continuum.
+  \item[Virtual corrections] Quantum corrections in which no real photon leaves: the \emph{vertex correction} (a
+    photon exchanged between the incoming and the outgoing electron) and \emph{vacuum polarisation} (the exchanged
+    photon briefly turning into an electron--positron pair). In diagrams they appear as loops.
   \item[Internal radiation] Photon emission at the scattering vertex itself, in the field of the nucleus that is hit,
-    together with the vertex and vacuum-polarisation loops. It is present even for an infinitely thin target.
+    together with the virtual corrections. It is present even for an infinitely thin target.
   \item[External radiation] Bremsstrahlung in the field of \emph{other} atoms of the target and windows, before or after
     the scattering. It grows with the material thickness.
   \item[Radiation length $X_0$] The thickness of material over which an electron loses, on average, a fraction $1-1/e$
@@ -196,14 +214,21 @@ The steps before radcor++ are the experiment's responsibility; radcor++ does not
     it, the electron at the vertex has $E_s=E_0-\Delta_S$, and the spectrometer sees $E'=E_p-\Delta_P$.
   \item[Soft and hard photons; $\Delta$ (\code{delta})] Photons below an energy $\Delta$ are ``soft'': their effect is
     summed analytically into the soft factor $C$. Photons above $\Delta$ are ``hard'' and are integrated numerically in the
-    tails. $\Delta$ is a technical parameter: a correct result does not depend on it, and checking this is a standard test.
+    tails. $\Delta$ is a technical parameter, and the exact result would not depend on it. The formula used here,
+    however, takes the cross section as constant within $\Delta$ of the point, so its result does depend on $\Delta$
+    where the cross section changes quickly; the size of this dependence is a systematic error to quote
+    (\S\ref{sec:cute}).
+  \item[The symbol $\Delta$] It has four unrelated meanings in this field, kept apart by context: the soft-photon cut
+    $\Delta$ (above); the resonance $\Delta(1232)$; the collisional losses $\Delta_S$, $\Delta_P$; and the polarized
+    cross-section differences $\Delta\sigma$.
   \item[Soft factor $C$ (\code{soft}; original: CFACT)] The factor multiplying the Born cross section at the same kinematics (the $C$ above): vertex,
-    vacuum-polarisation and soft-photon effects together. With $\Delta=10$~MeV it is about 0.4--0.6.
+    vacuum-polarisation and soft-photon effects together. With $\Delta=10$~MeV it is about 0.4--0.65 for E94-010.
   \item[Tails (\code{tail\_Es}, \code{tail\_Ep}; original: BBB, CCC)] The two tail integrals: before the vertex (over
     $E_s'$) and after it (over $E_p'$). Appendix~\ref{app:names} maps every name of the original Fortran to radcor++.
   \item[Peaking approximation] Bremsstrahlung photons are emitted almost exactly along the incoming or outgoing
     electron. Assuming they are \emph{exactly} collinear reduces a three-dimensional photon integral to the two
-    one-dimensional strips above. This is the main approximation of the formula used here.
+    one-dimensional integrals of the formula above, which run along two lines (``strips'') in the $(E,E')$ plane. This
+    is the main approximation of the formula used here.
   \item[Model] The current estimate of $\sB$ at kinematics that were not measured, built by interpolating between the
     measured spectra (or from model spectra).
   \item[Iteration (\code{nitt})] One pass recomputes the tails with the current model and corrects every point.
@@ -215,6 +240,12 @@ The steps before radcor++ are the experiment's responsibility; radcor++ does not
     sections and their ratio, and the Born result is multiplied by the ratio. Presumably this is the cross section at the
     central kinematics divided by the cross section averaged over the spectrometer acceptance \tagP. The files do not say
     which column is which \tagU.
+  \item[Spence function $\Phi$] The dilogarithm, $\Phi(x)=-\int_0^x\frac{\ln|1-y|}{y}\,dy$ (also written
+    $\mathrm{Li}_2$), a standard special function of radiative corrections.
+  \item[Models and codes named in this manual] \emph{Bosted--Mamyan} and \emph{Christy--Bosted}: fits of world data for
+    the inclusive cross section of nuclei and of the proton. \emph{QFS}: a quasi-elastic and resonance model of
+    Lightbody and O'Connell. \emph{MAID}: a model of pion electroproduction on the nucleon. \emph{SIMC}: the Hall~C
+    Monte Carlo. \emph{POLRAD}: a code for radiative corrections to polarized deep-inelastic scattering.
   \item[Closure test] Fold a known Born cross section, unfold the result, and check that the original comes back. It
     tests the numerics, not the physics of the kernel.
   \item[Parity] radcor++ with \code{--fortran} gives the same numbers as the original Fortran on the same input; here,

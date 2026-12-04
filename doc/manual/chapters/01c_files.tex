@@ -77,6 +77,12 @@ interpolates linearly at fixed $W$ (\S\ref{sec:esinterp}). With real data these
 regions should be filled with a model, as Chapter~\ref{ch:recipe} explains. Second, the elastic radiative tail must
 already be subtracted.
 
+One more thing happens to the input without a message, as in the original program. In an unpolarized run, a point
+other than the first or last of its spectrum whose cross section is zero or negative is replaced by the mean of its two
+neighbours, and its statistical error by the \emph{sum} of theirs (\S\ref{sec:B13}). This was meant to fill holes in a
+spectrum. A negative value that is a genuine statistical fluctuation is therefore not used as measured. If your data can
+have such points, merge bins or remove the points before the run.
+
 What the cross section must be: fully corrected for everything \emph{except} radiation (efficiencies, dead time,
 acceptance, backgrounds), and \emph{not} corrected for radiation (\S\ref{sec:concepts-input}). The errors do not enter
 the calculation: they are scaled and copied to the output.
@@ -174,7 +180,7 @@ missing kinematics, use \code{python/radcor\_recipe.py} (Chapter~\ref{ch:recipe}
 \label{sec:files-example}
 
 The smallest useful illustration is two spectra. The file below was cut from the E94-010 input: the 862 and
-1717~MeV spectra, keeping every 40th and every 18th point. \textbf{It is too sparse to give correct numbers} (see the
+1717~MeV spectra, keeping every 40th and every 18th point, 11 points each. \textbf{It is too sparse to give correct numbers} (see the
 end of this section); it is meant to show the complete input and output.
 
 \paragraph{Input} (\code{examples/mini/mini.csv}, complete):
@@ -232,11 +238,11 @@ root [2] radcor->Print()                 // 22 entries, 18 branches:
   spectrum/I config/I point/I e0/D es/D ep/D nu/D xs_in/D tail_es/D tail_ep/D soft_factor/D
   rad_model/D xs_born/D xs_born_prev/D rc/D stat/D syst/D acc_factor/D
 root [3] radcor->Scan("spectrum:point:nu:xs_in:xs_born:rc", "spectrum==2 && point<=4")
-*    Row   *   spectrum *      point *         nu *      xs_in *    xs_born *         rc *
-*       11 *          2 *          1 *         50 *    1766.68 * 3982.05643 * 0.44366021 *
-*       12 *          2 *          2 *        140 *    28077.1 * 47056.2356 * 0.59667118 *
-*       13 *          2 *          3 *        230 *    7568.99 * 930.109310 * 8.13774243 *
-*       14 *          2 *          4 *        320 *    7354.06 * 8592.00239 * 0.85591922 *
+*    Row   *  spectrum *     point *        nu *     xs_in *   xs_born *        rc *
+*       11 *          2 *          1 *         50 *    1766.68 * 3985.1429 * 0.4433165 *
+*       12 *          2 *          2 *        140 *    28077.1 * 47077.763 * 0.5963983 *
+*       13 *          2 *          3 *        230 *    7568.99 * 980.64112 * 7.7184097 *
+*       14 *          2 *          4 *        320 *    7354.06 * 8646.5862 * 0.8505160 *
 \end{plaintext}
 The tree contains no histograms. Histograms and graphs are made from it, for example
 \begin{shell}
@@ -246,7 +252,7 @@ radcor->Draw("xs_born:nu:stat", "spectrum==2", "goff")         // then a TGraphE
 or with the macro of \S\ref{sec:details}.
 
 \begin{warnbox}[The example's numbers are wrong, and that is the lesson]
-Spectrum 2, point 3 (row 13 of the ROOT scan) has an RC factor of 8: the Born value at 1717~MeV, $\nu=230$~MeV is \numminibad, while the same
+Spectrum 2, point 3 (row 13 of the ROOT scan) has an RC factor of almost 8: the Born value at 1717~MeV, $\nu=230$~MeV is \numminibad, while the same
 calculation on the full-resolution input gives \numminifull\ (a factor \numminiratio). The point lies just after the
 quasi-elastic peak. With 90~MeV between points, the model draws a straight line from the peak at 140~MeV to 230~MeV,
 overestimates the tail under the point, and subtracts too much (Fig.~\ref{fig:mini}). The radiative tails are
@@ -257,7 +263,7 @@ integrals over the \emph{model}, and the model is the input spectra. They must t
 \begin{figure}[htb]
   \centering
   \includegraphics[width=\linewidth]{figures/mini.pdf}
-  \caption[Sparse vs full input]{The 11-point example (symbols) against the full-resolution E94-010 input (lines),
+  \caption[Sparse vs full input]{The sparse example, two spectra of 11 points (symbols), against the full-resolution E94-010 input (lines),
   with identical settings. Away from the peaks the sparse input is close; next to them it is wrong by tens of percent, and by a
   factor \numminiratio\ at 1717~MeV, $\nu=230$~MeV.}
   \label{fig:mini}

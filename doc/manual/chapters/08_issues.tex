@@ -4,7 +4,10 @@
 Two kinds of problem are listed here:
 \begin{itemize}
   \item \textbf{defects of the original Fortran} (B-$n$): the code does not do what it says or what its source paper
-    says. radcor++ fixes them by default; \code{--fortran} reproduces them, and each has its own switch;
+    says. radcor++ fixes by default those that change results on normal input (B-1 to B-4, B-9 to B-12), each with
+    its own switch, and \code{--fortran} reproduces them. B-5 and B-7 (uninitialised memory) cannot occur in the C++.
+    B-6 (only with the E94-010 acceptance option), B-8 (only with a zero cross section in the input) and B-13 (only with
+    non-positive points) are still present;
   \item \textbf{physics limitations} (Ph-$n$): the method itself, in radcor++ as in the original; the question is
     whether the approximation is adequate.
 \end{itemize}
@@ -97,9 +100,41 @@ lowest beam energy and near the quasi-elastic peak, and comparable elsewhere. On
 unfolding it changes the Born result by \numesimed\% (median), up to \numesimax\%. Switch: \code{es\_interp=nufrac}
 (fixed $W$ by default; fixed $\nu/E$ with \code{--fortran} and \code{legacy=1}).
 
-\subsection{TERP offset}
-The $10^{-5}$ added to the denominator of the linear branch of \code{TERP} biases the model on the first two intervals
-of each spectrum by 0.1--0.9\% (\S\ref{sec:closure}). It is not yet switchable.
+\subsection{B-12: offset in the interpolation of the model}
+\label{sec:B12}
+\code{TERP} reads the Born model of one spectrum between its points. On the first two intervals it interpolates
+linearly, but divides by the interval width plus $10^{-5}$ (\U{886--887}, \Pl{888--889}):
+\[
+\code{TERP}=\frac{y_j\,(x_{j+1}-x)+y_{j+1}\,(x-x_j)}{x_{j+1}-x_j+10^{-5}},\qquad x=\nu/E_s .
+\]
+The numerator is the linear interpolation times $x_{j+1}-x_j$, so the result is the correct value multiplied by
+$\Delta x/(\Delta x+10^{-5})$: always too low, by $10^{-5}/\Delta x$. With the E94-010 point spacing this is 0.86\% at
+862~MeV and 0.10\% at 5058~MeV \tagE. The term is presumably a guard against a division by zero when two points
+coincide; radcor++ rejects such input when it is read, so the guard protects nothing. The offset is the whole
+residual of the closure test at the edges of the spectra (\S\ref{sec:closure}). Its effect on the unfolded E94-010 data
+is small, at most 0.03\%, because those intervals sit at the low-$\nu$ end of each spectrum, where they enter only the
+tails of neighbouring points. \textbf{Fixed} in radcor++ (plain linear interpolation); switch \code{terp\_offset}
+(off by default; on with \code{--fortran} and \code{legacy=1}).
+
+\subsection{B-13: non-positive points replaced without a message}
+\label{sec:B13}
+In the unpolarized program, a point that is neither the first nor the last of its spectrum and whose cross section is
+zero or negative is replaced by the mean of its two neighbours, provided both are non-zero, and its statistical error
+by the \emph{sum} of theirs (\U{346--361}; radcor++ \code{src/Run.cpp}, the same in every mode). The comment in the
+code calls it filling ``holes'' where spectra are not continuous, and adds ``probably not the safest way''. Three
+things are wrong with it \tagE:
+\begin{itemize}
+  \item a negative value can be an honest statistical fluctuation of a small cross section; replacing it biases the
+    spectrum upwards there, and nothing is reported;
+  \item the error assigned is the sum of the neighbours' errors, not the error of their mean (which would be half the
+    sum in quadrature), so the point gets roughly three times the right weight of uncertainty;
+  \item the normalisation \code{RNORME} is applied point by point in the same loop, so the right neighbour enters the
+    mean before it is normalised: with \code{RNORME}${}\ne1$ the replacement value is wrong by a factor
+    $(1+\code{RNORME})/(2\,\code{RNORME})$.
+\end{itemize}
+The E94-010 input has no such point, so none of the results in this manual is affected. radcor++ still does exactly
+what the original does here, in all modes; it is not yet switchable. Until it is, remove or merge non-positive
+points before the run. The polarized program does not do this, since cross-section differences can be negative.
 
 \section{Choices that change the result}
 \label{sec:b}
@@ -142,6 +177,13 @@ Switch & mean change [\%] & max $|$change$|$ [\%] \\
   beforehand (unknown), this tail is missing.
   \item[Ph-2] \textbf{Hard model edge} at the first point of each spectrum: the tails below are missing, and the result there is
   $\Delta$-dependent by up to 20\% (\S\ref{sec:cute}).
+  \item[Ph-2a] \textbf{First-order treatment of the soft photons.} For photons below $\Delta$ the formula uses the Born
+  cross section at the point itself, i.e.\ it takes the cross section as constant over $\Delta$, which is the condition
+  Mo and Tsai attach to their formula (p.~216). The error grows linearly with $\Delta$ and with the slope of the cross
+  section; on a smooth model it is 2\% (90th percentile) at $\Delta=10$~MeV, more on the flanks of the quasi-elastic
+  peak and near thresholds (\S\ref{sec:cute}) \tagE. Take the
+  spread between $\Delta=5$ and 20~MeV as a systematic error. A smaller $\Delta$ reduces it, provided it stays above
+  the point spacing of the data \tagP.
   \item[Ph-3] \textbf{Interpolation between beam energies.} By default along lines of constant $W$ as [MT] recommend
   (B-11), but still linear in $E$ over the gaps between spectra (0.8--0.9~GeV for E94-010). Where a neighbouring spectrum
   was not measured at the required $W$ the model is extrapolated: constant above its last $\nu$, zero below its first.
@@ -150,8 +192,9 @@ Switch & mean change [\%] & max $|$change$|$ [\%] \\
   \item[Ph-4] \textbf{$b$, $\eta$, $\xi$ use the target $Z$} for windows too; $b=4/3$ for all materials.
   \item[Ph-5] \textbf{$Q^2$ inside the integrals:} $t_r$ and the log term of $\Fbar$ are evaluated at the radiated point, but
   $\ln^2(\Es/\Ep)$ at the external point. This is internally inconsistent; Stein does not specify.
-  \item[Ph-6] \textbf{Slifer's validation is a same-kernel closure} (\S\ref{sec:closure}). His Fig.~4 shows $-20\%$ at
-  $\nu\approx600$~MeV for 862~MeV, despite the text saying ``within a few percent''.
+  \item[Ph-6] \textbf{Slifer's validation is a same-kernel test} (\S\ref{sec:closure}): his pseudo-data were radiated with
+  the Stein formula and unfolded with it. His Fig.~4 shows $-20\%$ at $\nu\approx600$~MeV for 862~MeV, despite the
+  text saying ``within a few percent''.
   \item[Ph-7] The official 2004 file comes from a different code state (\S\ref{sec:parity}).
   \item[Ph-8] \textbf{Polarized:} unpolarized kernels on $\Delta\sigma$. The MAID spectra are unfolded as if radiated (Chapter~\ref{ch:polarized}).
   \item[Ph-9] $M_T=A\times931.494$~MeV${}=2794.5$~MeV for $^3$He, against the true 2808.4~MeV. Affects the elastic limits and $R$ at the

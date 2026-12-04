@@ -28,7 +28,7 @@ original's defects too. Once the two agree to the last digit, each fix is a clea
 # in the top directory of radcor++
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release   # -DRADCOR_WITH_ROOT=OFF to skip ROOT
 cmake --build build -j8
-ctest --test-dir build                            # the four tests below
+ctest --test-dir build                            # the eight tests below, about one minute
 \end{shell}
 The tests: \code{parity\_fortran} (with \code{--fortran}, the output is byte-identical to that of the original
 Fortran, stored in \code{data/e94010});
@@ -36,6 +36,11 @@ Fortran, stored in \code{data/e94010});
 validation rejecting unsorted input); \code{python\_interface} (Python run identical to the command line);
 \code{fortran\_rebuild} (only if gfortran is found: builds the Fortran from \code{fortran/}, checks it reproduces the
 expected outputs and that radcor++ reproduces it).
+These four check that radcor++ does what the original does. Four more check physics properties that the result must
+have whatever code produced it (\code{tests/test\_physics.py}, \S\ref{sec:autotests}): \code{physics\_closure}
+(folding the unfolded Born and unfolding it again returns it, on every point), \code{physics\_simpson} (the integrals
+are converged), \code{physics\_delta\_data} and \code{physics\_delta\_toy} (the dependence on the soft-photon cut
+$\Delta$ stays at its documented size and has the expected linear form).
 
 Requirements: a C++17 compiler (g++ 16.2 tested), CMake $\ge3.16$, and optionally ROOT (Tree, RIO; 6.40 tested).
 \code{-ffp-contract=off} is set on purpose: the exact reproduction of the original needs IEEE operations without fused
@@ -63,7 +68,7 @@ fortran/                   the original Fortran sources (Whitney, U, P), Makefil
 data/e94010/unpol/         E94-010 input, acceptance tables, expected output of the original
 data/e94010/pol/           polarized input, expected output of the original
 examples/                  recipe/, mini/, read_details.py, plot_rc.C, engine_from_csv.cpp, python_unfold.py
-tests/                     the ctest tests (parity, formats, Python, Fortran rebuild)
+tests/                     the ctest tests (parity, formats, Python, Fortran rebuild, physics)
 doc/radcor_manual.pdf      this manual; doc/manual/: its sources (Appendix A); doc/logo/: the logo
 fortran/slifer_newcodes.pdf Slifer's description of his changes
 \end{plaintext}
@@ -118,7 +123,7 @@ Key & Default & \code{--fortran} & Meaning (origin in the original Fortran) \\
 \code{simpson\_step} (\code{del}) & 1 & & Simpson: maximum step [MeV] (\code{DEL}, \U{166}) \\
 \code{nitt} & from input & & number of passes (input default 10) \\
 \code{amass} & 931.494 / 938.272 & & MeV per mass unit for $M_T=A\times$\code{amass} \\
-\code{b} & 4/3 & & radiation constant (\U{495}; Stein A45: 1.357) \\
+\code{b} & 4/3 & & bremsstrahlung constant $b$ of Eq.~(\ref{eq:b}) (\U{495}; Stein A45: 1.357) \\
 \code{radiate} & 0 & & fold instead of unfold (\U{158}) \\
 \midrule
 \multicolumn{4}{@{}l}{\emph{Experiment-specific corrections (E94-010)}} \\
@@ -135,13 +140,15 @@ Key & Default & \code{--fortran} & Meaning (origin in the original Fortran) \\
 \code{tbta\_lag} & 0 & 1 & B-9: integrals of a point use the previous point's $t_b$, $t_a$ \\
 \code{stat\_legacy} & 0 & 1 & B-10: statistical error keeps the input's relative error (U) or is copied (P), instead of stat$/C$ \\
 \code{es\_interp} & \code{w} & \code{nufrac} & B-11: model between beam energies read at fixed $W$ (Mo--Tsai) or at fixed $\nu/E$ (original) \\
+\code{terp\_offset} & 0 & 1 & B-12: the $10^{-5}$ added by \code{TERP} to the interpolation denominator on the first two intervals \\
 \code{ejsz\_cap} & 0 & 0 & Whitney's 3~MeV cap on the upper $\Ep'$ limit (commented out in U) \\
-\code{legacy} & --- & & \code{legacy=1} switches on B-1, B-2, B-3, B-4, B-9, B-10 and B-11 together; \code{legacy=0} off \\
+\code{legacy} & --- & & \code{legacy=1} switches on B-1, B-2, B-3, B-4, B-9, B-10, B-11 and B-12 together; \code{legacy=0} off \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \section{Examples}
+\label{sec:cpp-examples}
 
 \paragraph{A normal run.} No options are needed:
 \begin{shell}
@@ -153,11 +160,13 @@ radcor unpol (double)
   internal=1 external=1 collisional_loss=0 finite_acc=0 radiate=0 delta=10 simpson_min=80 simpson_step=1
   amass=931.494 b=1.33333
   legacy: del_overwrite=0 spence_legacy=0 ejsz_cap=0 spline_bug=0 tbta_lag=0 radiate_overwrite=0
-          stat_legacy=0 es_interp=w
+          stat_legacy=0 es_interp=w terp_offset=0
 \end{plaintext}
 
-\paragraph{Stability scan.} A correct result does not depend on $\Delta$ or on the Simpson settings; checking it is the
-minimum test for any new data set (\S\ref{sec:cute}):
+\paragraph{Stability scan.} The exact result would not depend on $\Delta$ or on the Simpson settings. The Simpson
+settings must be converged. The $\Delta$ dependence is not zero, because below $\Delta$ the formula takes the cross
+section as constant (\S\ref{sec:cute}); its size on your data is a systematic error. Scanning both is the
+minimum test for any new data set:
 \begin{shell}
 for c in 5 10 15 20; do
   radcor unpol --input mydata.csv --set delta=$c --out cute$c.dat --details cute$c.det -q
@@ -227,12 +236,12 @@ the two agree to the printed precision (checked: $\le5\times10^{-4}$ relative, t
 Output on the E94-010 input (\code{--fortran --precision double --set legacy=0}, i.e.\ with the E94-010
 corrections):
 \begin{plaintext}
-E0=  862.0 MeV  points= 405  RC=[0.625,2.087]  mean tail fraction=0.418
-E0= 1716.9 MeV  points= 184  RC=[0.443,2.128]  mean tail fraction=0.599
-E0= 2580.5 MeV  points= 181  RC=[0.544,1.931]  mean tail fraction=0.499
-E0= 3381.8 MeV  points= 109  RC=[0.400,1.930]  mean tail fraction=0.605
-E0= 4238.6 MeV  points=  81  RC=[0.508,1.545]  mean tail fraction=0.502
-E0= 5058.2 MeV  points=  71  RC=[0.489,1.532]  mean tail fraction=0.471
+E0=  862.0 MeV  points= 405  RC=[0.625,2.218]  mean tail fraction=0.428
+E0= 1716.9 MeV  points= 184  RC=[0.443,2.205]  mean tail fraction=0.603
+E0= 2580.5 MeV  points= 181  RC=[0.544,2.219]  mean tail fraction=0.499
+E0= 3381.8 MeV  points= 109  RC=[0.387,1.984]  mean tail fraction=0.601
+E0= 4238.6 MeV  points=  81  RC=[0.490,1.491]  mean tail fraction=0.498
+E0= 5058.2 MeV  points=  71  RC=[0.489,1.490]  mean tail fraction=0.466
 \end{plaintext}
 
 \paragraph{Reading it from ROOT} (\code{examples/plot\_rc.C}):
@@ -252,7 +261,7 @@ root -l -b -q 'plot_rc.C("details.root", 4, "rc_root.pdf")'
 
 The code has three layers. The \emph{input} layer (\code{include/radcor/Input.h}) reads any format into a
 \code{RunInput} and validates it. The \emph{drivers} (\code{include/radcor/Run.h}) take a \code{RunInput}, apply the
-normalisation and hole filling, run the engine and write the outputs. The \emph{engine}
+normalisation and the replacement of non-positive points (\S\ref{sec:B13}), run the engine and write the outputs. The \emph{engine}
 (\code{radcor::Engine<T>}, \code{include/radcor/Engine.h}) receives plain numbers:
 \begin{itemize}
   \item once: target $Z$, $A$, scattering angle [deg], and the \code{Options};
@@ -263,7 +272,7 @@ normalisation and hole filling, run the engine and write the outputs. The \emph{
     value (the fields of Table~\ref{tab:details}).
 \end{itemize}
 Spectra must be added in increasing $E_0$, and $\nu$ must increase within a spectrum, because the model
-interpolation (\code{bornModel}, \code{interpSpectrum}) assumes both; \code{addSpectrum} rejects other input. Normalisation (\code{RNORME}), hole filling, errors and the
+interpolation (\code{bornModel}, \code{interpSpectrum}) assumes both; \code{addSpectrum} rejects other input. Normalisation (\code{RNORME}), the replacement of non-positive points, errors and the
 output grid are handled by the drivers.
 
 \code{examples/engine\_from\_csv.cpp} (built as \code{build/engine\_from\_csv}) reads an input in any format with the

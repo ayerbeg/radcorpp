@@ -36,6 +36,10 @@ add_test(NAME input_formats COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_format
 find_package(Python3 COMPONENTS Interpreter QUIET)
 if(Python3_FOUND)
   add_test(NAME python_interface COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_python.py)
+  # physics tests (closure, Simpson convergence, Delta dependence); see tests/test_physics.py
+  foreach(t closure simpson delta_data delta_toy)
+    add_test(NAME physics_${t} COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_physics.py ${t})
+  endforeach()
 endif()
 find_program(GFORTRAN gfortran)
 if(GFORTRAN)

@@ -48,11 +48,64 @@ translation was first made exact, then improved:
 For comparisons with the original, \code{radcor --fortran} reproduces it \emph{byte for byte}, defects included.
 Part~\ref{part:fortran} documents the original programs.
 
+\section{How far radcor++ is validated}
+\label{sec:status}
+
+Before using radcor++ for a result, it is worth knowing what has been checked and what has not. Three different
+things can be checked, and they should not be confused. \emph{Fidelity}: radcor++ computes what the original Fortran
+computes. \emph{Numerical soundness}: the integrals, the interpolation and the iteration are accurate, whatever the
+physics formula. \emph{Physics}: the formula and its inputs give the right radiated cross section. The first two are
+established and are re-checked automatically on every build (\S\ref{sec:autotests}). The third has been checked only
+partly, against one independent code and on one data set. Table~\ref{tab:status} summarises the state; the details
+are in Chapters~\ref{ch:validation} and \ref{ch:issues}.
+
+\begin{table}[htb]
+\centering\small
+\caption{Validation status (December 2026). ``On every build'': part of \code{ctest}.}
+\label{tab:status}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.22\linewidth}X>{\raggedright\arraybackslash}p{0.17\linewidth}@{}}
+\toprule
+What & Result & Status \\
+\midrule
+Fidelity to the original & \code{--fortran} output byte-identical to the Fortran, unpolarized and polarized
+  (\S\ref{sec:parity}) & established, on every build \\
+Defects of the original & B-1 to B-13 found and measured; those that change results on normal input are fixed by default and
+  switchable; B-6, B-8 and B-13 remain, for unusual input only (Chapter~\ref{ch:issues}) & established \\
+Iteration and integration & converged after 5 passes; Simpson integrals to \numsimpsonmax\% (\S\ref{sec:numerics})
+  & established, on every build \\
+Closure & unfold(radiate($\sB$)) returns $\sB$ to \numclosmax\% on every point (\S\ref{sec:closure})
+  & established, on every build \\
+Statistical errors & Monte Carlo replicas: observed spread / quoted error 0.96--1.00 (\S\ref{sec:recipe-stat})
+  & established \\
+Soft-photon cut $\Delta$ & result depends on $\Delta$, linearly: median 0.5\%, 95th percentile up to 8\% between 5 and
+  20~MeV on E94-010 (\S\ref{sec:cute}) & known limitation, quantified; quote as systematic \\
+Model between beam energies & interpolated at fixed $W$ as Mo and Tsai prescribe; about 1\% typical, up to
+  1.3--3.6\% with E94-010's spacing (\S\ref{sec:esinterp}) & known limitation, quantified \\
+Internal correction & agrees with \code{rc-externals} to 0.5\% at all six E94-010 energies (\S\ref{sec:externals})
+  & checked, one code, one data set \\
+External correction & radcor++ 0.6--3.4\% above \code{rc-externals} (medians per energy); the difference is traced to
+  identified causes, one of them an open question (\S\ref{sec:externals}) & partly checked \\
+Elastic and quasi-elastic radiative tail & not computed (Ph-1) & missing \\
+Polarized cross-section differences & fidelity only; unpolarized kernels applied to $\Delta\sigma$ (Ph-8) &
+  no physics check \\
+Other targets, angles, heavy nuclei & not run; Coulomb corrections not included & not tested \\
+Other independent codes or data & POLRAD comparison of the internal part, published data: not done & not tested \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+In practice: for a light target at kinematics like E94-010's, radcor++ is numerically reliable, and its physics has
+been checked to about 0.5\% for the internal correction and to a few percent for the external one. The $\Delta$
+dependence and the interpolation between beam energies should be quoted as systematic errors of the correction on
+your data, using the stability scan of \S\ref{sec:cpp-examples} and the procedure of Chapter~\ref{ch:recipe}. For
+other targets, angles or energies, nothing beyond fidelity and numerics has been checked yet, and a comparison with an
+independent calculation on your own kinematics is advisable before quoting a result.
+
 \section{Quick start}
 \begin{shell}
 # in the top directory of radcor++
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j8
-ctest --test-dir build                        # parity with the original, input formats, Python
+ctest --test-dir build                        # parity with the original, physics tests (about 1 min)
 
 build/radcor check unpol --input mydata.csv   # validate an input
 build/radcor unpol --input mydata.csv --details details.txt --root details.root
@@ -100,9 +153,11 @@ at $E_0=862$, 1717, 2580, 3382, 4239 and 5058~MeV, 1031 points (Fig.~\ref{fig:sp
 
 \section{Status and plans}
 \begin{itemize}
-  \item Physics upgrades, each to be switchable and quantified: the elastic radiative tail; the region where both
-    electrons emit a hard photon (Mo--Tsai region~IV), as an optional term, to report its size for thick targets;
+  \item Physics upgrades, each to be switchable and quantified: the elastic radiative tail; events in which the
+    electron emits a hard photon both before and after the scattering (Mo--Tsai region~IV), as an optional term, to report its size for thick targets;
     material-dependent $b$ and $\xi$; spin-dependent internal corrections for polarized data.
+  \item Independent physics checks beyond \code{rc-externals}: POLRAD for the internal correction, other targets and
+    kinematics, published radiated and Born cross sections (Table~\ref{tab:status}).
   \item Checking the second-order straggling term $-0.62\,(bt)^2$ of \code{rc-externals} against Tsai's paper
     (\S\ref{sec:externals}).
   \item Compiled Python bindings; a configuration file.

@@ -347,6 +347,7 @@ SWITCHES = [
     ("sw_spline_bug_0", "", r"B-3: spline_bug=0"),
     ("sw_tbta_lag_0", "", r"B-9: tbta_lag=0"),
     ("sw_es_interp_w", "", r"B-11: es_interp=w"),
+    ("sw_terp_offset_0", "", r"B-12: terp_offset=0"),
     ("sw_ejsz_cap_1", "", r"ejsz_cap=1"),
     ("sw_b_1.357", "", r"b=1.357 (Stein A45)"),
     ("sw_legacy_0", "", r"legacy=0 (all fixes)"),
@@ -520,7 +521,7 @@ def fig_closure():
     ax.set_title("5058 MeV", loc="left")
     save(fig, "radbug")
     rr = abs(u["xs_born"] / a["xs_born"] - 1)
-    NUMS["closmed"] = f"{pct(np.median(rr)):.4f}"; NUMS["closmax"] = f"{pct(rr.max()):.2f}"
+    NUMS["closmed"] = f"{pct(np.median(rr)):.4f}"; NUMS["closmax"] = f"{pct(rr.max()):.4f}"
     NUMS["bfourmax"] = f"{pct(abs(L['rad_model'][m] / r['rad_model'][m] - 1).max()):.1f}"
 
 

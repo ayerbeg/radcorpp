@@ -20,7 +20,7 @@ S() { printf -- '--set %s ' "$@"; }
 run legacy_float  float
 run legacy_double double
 # 2. one legacy issue switched off at a time (double precision)
-for kv in spence_legacy=0 del_overwrite=0 spline_bug=0 tbta_lag=0 es_interp=w ejsz_cap=1 b=1.357 legacy=0; do
+for kv in spence_legacy=0 del_overwrite=0 spline_bug=0 tbta_lag=0 es_interp=w terp_offset=0 ejsz_cap=1 b=1.357 legacy=0; do
   run "sw_${kv/=/_}" double --set "$kv"
 done
 # 3. clean configuration (all legacy bugs off) : stability tests

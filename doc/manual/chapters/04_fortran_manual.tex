@@ -128,8 +128,8 @@ read but not used: their only uses are in comments (\U{296}, \U{311}, \U{348}). 
     stops (\code{ES(NE) IS LESS THAN EO}).
   \item Coverage: the model is only as good as the region of the $(\Es',\Ep')$ plane your spectra cover
     (Fig.~\ref{fig:kinematics}). Below the first $\nu$ of each spectrum the model is zero.
-  \item Points with $\sigma\le0$ that have non-zero neighbours are replaced by the neighbours' average (\U{352--361}).
-    An isolated zero gives Inf/NaN in the error columns (B-8).
+  \item Points with $\sigma\le0$ that have non-zero neighbours are replaced by the neighbours' average (\U{346--361};
+    B-13). An isolated zero gives Inf/NaN in the error columns (B-8).
   \item $\code{NE}\le13$ and $\code{NP}\le1499$ (array sizes).
 \end{enumerate}
 
@@ -187,8 +187,8 @@ Column & Meaning \\
 \code{XSi} & input cross section $\times$ \code{RNORME} \\
 \code{XSf} & \textbf{unfolded Born cross section}, spline-interpolated to $\nu_0$ if \code{COLLISIONAL\_LOSS} \\
 \code{XSfc} & \code{XSf} $\times$ finite-acceptance factor (only with \code{FINITE\_ACC}) \\
-\code{STAT} & stat $\times$ XSf/XSi: the \emph{relative} statistical error of the input is kept. This ignores the
-  statistical noise the tails bring in from the other points, which is correlated between points \\
+\code{STAT} & stat $\times$ XSf/XSi: the \emph{relative} statistical error of the input is kept. That is too small
+  wherever the tails are a large part of the measured cross section (B-10); radcor++ writes stat$/C$ instead \\
 \code{SYST} & $\sqrt{(\text{syst}\cdot\text{XSf}/\text{XSi})^2+(\code{RC\_SYS}\,|\text{XSi}-\text{XSf}|)^2}$ \\
 \bottomrule
 \end{tabularx}

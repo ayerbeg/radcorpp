@@ -32,8 +32,8 @@ reference, and `radcor --fortran` reproduces it byte for byte.
 
 ## What radcor++ provides
 
-- **Correct by default.** Double precision, every known defect of the original fixed, no
-  experiment-specific corrections. Each change from the original is documented and measured in the manual.
+- **Sound defaults.** Double precision, every known defect of the original that affects normal input fixed,
+  no experiment-specific corrections. Each change from the original is documented and measured in the manual.
 - **Correcting real data, step by step.** Real spectra never cover all the kinematics the correction needs.
   `python/radcor_recipe.py` fills the rest with a model tuned to your data, unfolds, and returns the Born
   cross section with statistical and systematic errors ([`examples/recipe/`](examples/recipe)).
@@ -44,7 +44,9 @@ reference, and `radcor --fortran` reproduces it byte for byte.
   Fortran input files. `radcor convert` translates between them without loss; `radcor check` validates an
   input before it is used.
 - **Verifiable.** `radcor --fortran` reproduces the original Fortran byte for byte on the E94-010 inputs
-  (unpolarized and polarized); `ctest` checks it on every build.
+  (unpolarized and polarized). `ctest` checks this on every build, together with physics properties the
+  result must have: closure (unfolding a folded Born returns it), converged integrals, and the size and form
+  of the dependence on the soft-photon cut Δ.
 - **A manual** ([`doc/radcor_manual.pdf`](doc/radcor_manual.pdf)): a step-by-step guide for correcting real
   data, the input and output, every option, the physics with equations cited from the papers, the
   validation, every known limitation with its measured size, and the original Fortran. Its LaTeX sources and
@@ -55,7 +57,7 @@ reference, and `radcor --fortran` reproduces it byte for byte.
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release     # -DRADCOR_WITH_ROOT=OFF to build without ROOT
 cmake --build build -j8
-ctest --test-dir build                              # parity with the original, input formats, Python
+ctest --test-dir build                              # parity with the original, physics tests (about 1 min)
 
 build/radcor unpol --input mydata.csv --details details.txt --root details.root
 build/radcor check   unpol --input mydata.csv                   # validate an input
@@ -118,11 +120,21 @@ python/radcor_recipe.py    correcting real data with incomplete coverage (model 
 fortran/                   the original Fortran sources (see Credits), Makefile, Slifer's note on his changes
 data/e94010/               E94-010 inputs and the Fortran reference outputs
 examples/                  worked examples, see examples/README (recipe/: real-data workflow; mini/: file formats)
-tests/                     ctest: parity with the original, input formats, Python, Fortran rebuild
+tests/                     ctest: parity with the original, input formats, Python, Fortran rebuild, physics
 doc/radcor_manual.pdf      the manual
 doc/manual/                its LaTeX sources and the scripts that regenerate its runs, figures and numbers
 doc/logo/                  the radcor++ logo
 ```
+
+## Validation status
+
+radcor++ is a **beta**. What is established: fidelity to the original Fortran (byte for byte), numerical
+soundness (converged iteration and integrals, exact closure), and correct statistical errors (Monte Carlo
+replicas). The physics has been checked against one independent code (`rc-externals`) on one data set
+(E94-010: ³He, 15.5°, 0.86–5.06 GeV): internal radiation within 0.5 %, with target material within a few per
+cent. Other targets, angles and heavy nuclei have not been tested, and the polarized version is checked for
+fidelity only. The manual opens with a table of what has and has not been validated (section "How far
+radcor++ is validated").
 
 ## Known limitations of the method
 
@@ -130,12 +142,17 @@ The manual (chapter "Known limitations and defects") gives the full list, with m
 
 - **No elastic radiative tail.** It must be computed from elastic form factors and subtracted from the
   input beforehand.
-- **Peaking approximation, Stein form.** It differs from Miller's form by 10–20 % at ν ≳ E_s/3. Compared
+- **Peaking approximation, Stein form.** It differs from Miller's form, used by the original SLAC code, by 15–35 % at the high-ν end of the
+  E94-010 spectra (Slifer's note, Figs. 5–9). Compared
   with the independent Hall C code `rc-externals` on the same model, internal radiation agrees within 0.5 %;
   with target material radcor++ is 0.6–3.4 % higher. The difference is traced to four effects: a
   pion-threshold cut inside `rc-externals`, the beam-energy interpolation (now done as Mo and Tsai prescribe),
   a second-order straggling term not yet checked against Tsai's paper, and the neglect, as in Mo and Tsai, of
-  hard photons emitted by both electrons (about 1–2 % for E94-010, growing with t_before × t_after).
+  events in which the electron emits a hard photon both before and after the scattering (about 1–2 % for
+  E94-010, growing with t_before × t_after).
+- **Soft-photon cut Δ.** Below Δ the formula takes the Born cross section as constant, so the result depends
+  on Δ, linearly: median 0.5 %, up to several per cent on steep slopes, between Δ = 5 and 20 MeV on E94-010.
+  Quote the spread as a systematic error.
 - **Kinematic coverage.** The correction needs the Born cross section at lower beam energies and lower ν than
   measured. Between beam energies radcor++ interpolates at fixed W (Mo & Tsai p. 216; `es_interp=nufrac` gives
   the original fixed ν/E); with beam energies 0.85 GeV apart this costs about 1 % typically and a few per cent

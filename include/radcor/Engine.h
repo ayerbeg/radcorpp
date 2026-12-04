@@ -362,7 +362,8 @@ class Engine {
 
   // Born/Mott of spectrum i (1-based) at nu/E_s = x (TERP, U:823-890): zero below the
   // first point, constant above the last, linear on the first two intervals (with the
-  // 1e-5 offset of the Fortran), 3-point parabola elsewhere. Binary search kept verbatim.
+  // Fortran's 1e-5 offset only if terp_offset, B-12), 3-point parabola elsewhere. Binary
+  // search kept verbatim.
   T interpSpectrum(int i, T x) const {
     const Spectrum<T>& s = sp_[i - 1];
     const auto& X = s.nuFrac;
@@ -379,7 +380,8 @@ class Engine {
       J = J + (MAX - J + 1) / 2;
     }
     if (J <= 2) {
-      return (Y[J] * (X[J + 1] - x) + Y[J + 1] * (x - X[J])) / (X[J + 1] - X[J] + T(0.00001));
+      const T den = opt_.terp_offset ? X[J + 1] - X[J] + T(0.00001) : X[J + 1] - X[J];
+      return (Y[J] * (X[J + 1] - x) + Y[J + 1] * (x - X[J])) / den;
     }
     const T X1 = X[J - 1], Y1 = Y[J - 1], X2 = X[J], Y2 = Y[J], X3 = X[J + 1], Y3 = Y[J + 1];
     const T dx = x - X2, dp = X3 - X2, dm = X1 - X2, a0 = Y2;

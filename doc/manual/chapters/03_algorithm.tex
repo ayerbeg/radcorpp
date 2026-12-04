@@ -111,12 +111,13 @@ restores the Fortran rule.
 Within one spectrum, \code{TERP(I,WEXC)} (\U{823--890}) interpolates \code{AT} in $x=\nu/E$:
 \begin{itemize}
   \item 3-point parabola for $J>2$;
-  \item linear for the first two intervals, with $10^{-5}$ added to the denominator;
+  \item linear for the first two intervals (the original adds $10^{-5}$ to the denominator, B-12);
   \item a \textbf{constant} above the last point;
   \item \textbf{zero} below the first point.
 \end{itemize}
-The $10^{-5}$ offset is 0.1\% (5058~MeV, $\delta x=0.0099$) to 0.9\% (862~MeV, $\delta x=0.00116$) of the point spacing, so the model is biased by up to that amount on the first
-two intervals. Chapter~\ref{ch:validation} measures it directly.
+In the original the $10^{-5}$ offset is 0.1\% (5058~MeV, $\delta x=0.0099$) to 0.9\% (862~MeV, $\delta x=0.00116$) of
+the point spacing, so the model is too low by that fraction on the first two intervals. radcor++ leaves it out by
+default (\code{terp\_offset=1} restores it; \S\ref{sec:B12}).
 
 \paragraph{Why divide by the Mott cross section.} $\sigma_{\text{Mott}}=$\code{FMOTT}$/E^2$ (\U{271--272}) is the
 cross section for scattering off a point charge, without recoil. It carries most of the steep energy dependence
@@ -167,7 +168,7 @@ That spline has bug B-3 (\S\ref{sec:B3}). Section~\ref{sec:pairing} explains wha
 Figures~\ref{fig:born} and \ref{fig:rcfactor} show the unfolded Born cross section and the ratio
 $\sigma_{\text{meas}}/\sB$ for all six spectra. The ratio goes below one near the quasi-elastic and $\Delta$ peaks,
 where the Born cross section is depleted by radiation. It goes above one in the dip and at high $\nu$, which are filled
-by the tails of the peaks. At the high-$\nu$ end of the high-energy spectra the ratio reaches 1.5--1.9: there the radiated
+by the tails of the peaks. At the high-$\nu$ end of the spectra the ratio reaches 1.5--2.2: there the radiated
 cross section is dominated by tails computed from the model, i.e.\ from extrapolations (\S\ref{sec:model}).
 The point-to-point noise of the Born result is larger than that of the input. Unfolding amplifies fluctuations,
 because the noise of the tails is subtracted from a smaller soft term.

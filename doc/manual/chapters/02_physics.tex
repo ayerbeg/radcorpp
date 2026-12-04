@@ -13,9 +13,11 @@ The measured cross section differs from the one-photon-exchange (Born) cross sec
     an $e^+e^-$ pair). Taken separately, soft real emission and the loops are both infinite: the infrared divergence.
     The infinities cancel in the sum, because a detector cannot tell ``no photon'' from ``a photon of zero energy''.
     What remains is finite, but it depends on the energy $\Delta$ below which photons are counted as ``soft''
-    ([MT] \S II). The same $\Delta$ appears in the hard-photon integrals with the opposite sign, so the total does not
-    depend on it.
-  \item[External bremsstrahlung.] Radiation in the field of \emph{other} nuclei, in the target material
+    ([MT] \S II). The same $\Delta$ appears in the hard-photon integrals with the opposite sign, so in an exact
+    calculation the total does not depend on it. The formula used here is not exact in this respect
+    (\S\ref{sec:cute}).
+  \item[External bremsstrahlung.] Bremsstrahlung (``braking radiation'': a photon emitted when the electron is
+    deflected by an atomic nucleus) in the field of \emph{other} nuclei, in the target material
     and windows before ($t_b$) and after ($t_a$) the vertex. The probability is proportional to the thickness in
     radiation lengths, so a thicker target means larger corrections. It also depends on where along the target the
     scattering happened. The code uses the average: half the target before and half after.
@@ -26,7 +28,8 @@ The measured cross section differs from the one-photon-exchange (Born) cross sec
     energy $\omega\gg\xi$ in a single collision.
 \end{description}
 
-Hadronic radiation, two-photon exchange and Coulomb distortion are \textbf{not} included
+Radiation by the target nucleus itself (hadronic radiation), two-photon exchange and Coulomb distortion of the
+electron wave by the nuclear charge are \textbf{not} included
 (\code{VCOUL}${}=0$; \S\ref{sec:fortran-not}).
 
 \section{Equivalent radiator}
@@ -39,6 +42,9 @@ probability per unit $v$ of approximately
 \end{equation}
 the right panel of Fig.~\ref{fig:kernel}. The $1/v$ makes soft photons by far the most likely; $\phi$ cuts the
 spectrum off towards $v=1$. The constant $b\approx4/3$ fixes the normalisation in units of the radiation length.
+``Complete screening'' means that the atomic electrons fully screen the nuclear charge at the distances that matter,
+which is a good approximation except near the end of the spectrum, where the photon takes nearly all the energy
+([MT] p.~226).
 
 Internal bremsstrahlung, emitted at the vertex itself, has almost the same spectrum in the peaking approximation (the
 photon is emitted exactly along the incoming or outgoing electron). It can therefore be represented by an
@@ -60,7 +66,8 @@ The constant $b$ is
   \eta=\frac{\ln(1440Z^{-2/3})}{\ln(183Z^{-1/3})},
   \label{eq:b}
 \end{equation}
-([MT] A.4--A.5, p.~226; [St] A45--A46). For $Z=2$ this gives $b=1.360$; Stein quotes $b\approx1.357$.
+([MT] A.4--A.5, p.~226, checked on the scanned page; [St] A45--A46). Mo and Tsai call $\eta$ ``$\xi$''; it is renamed
+here because $\xi$ denotes the ionisation parameter. For $Z=2$ this gives $b=1.360$; Stein quotes $b\approx1.357$.
 \textbf{The code uses $b=4/3$} (\U{495}, with the comment ``\code{! A45}''), \tagE. The effect is in
 \S\ref{sec:b}.
 
@@ -89,7 +96,10 @@ non-radiative cross section times $\exp(\delta_t+\delta_r)$, plus two \emph{stri
 \end{split}
 \label{eq:mt}
 \end{equation}
-with $x_s=\Es'/\Es$, $x_p=\Ep/\Ep'$ and the definitions on p.~214 of [MT]. In words:
+with $x_s=\Es'/\Es$, $x_p=\Ep/\Ep'$ and the definitions on p.~214 of [MT]: $T$ is the target thickness and $t_{iw}$,
+$t_{fw}$ the initial and final window thicknesses, all in radiation lengths; $b$ and $b_w$ the constant $b$ of target and
+windows; $t_s$, $t_p$ the internal radiator, which in this form depends on $x_s$, $x_p$; and
+$f_{s,p}=b\,t_r+b_w t_{iw,fw}+\frac12bT$ the total radiator on each side. In words:
 \begin{itemize}
   \item $\sigma\,e^{\delta_t+\delta_r}$: no photon above $\Delta$ was emitted. $\delta_r$ (internal) and $\delta_t$
     (external) are negative, so this is a reduction. The exponential sums the emission of any number of soft photons.
@@ -103,19 +113,22 @@ with $x_s=\Es'/\Es$, $x_p=\Ep/\Ep'$ and the definitions on p.~214 of [MT]. In wo
     separately. The code puts them at the elastic line of the nucleus (\S\ref{sec:stein}).
 \end{itemize}
 This form is the \textbf{strip (or energy-peaking) approximation}: the photon is assumed to go exactly along the
-incoming electron (first strip) or the outgoing one (second strip), and the region where \emph{both} electrons radiate
-hard photons is neglected. Mo and Tsai estimate the neglected part to be of order $[\frac12bT\ln(E/\Delta)]^2$
-([MT] A.21--A.22).
+incoming electron (first strip) or the outgoing one (second strip). Events in which the electron emits a hard photon
+both before \emph{and} after the scattering (``region IV'' of [MT] Fig.~3) are neglected. Mo and Tsai estimate the
+neglected part to be of order $[\frac12bT\ln(\Es/\Delta)]^2$ (p.~216; see \S\ref{sec:externals} for a misprint in the
+numbers quoted with it). They also state the condition on $\Delta$ under which the result is insensitive to it: small
+enough that the cross section does not vary within $\Delta$, large enough that region IV can be neglected (p.~216).
 
 Two points from p.~214 are used below:
 \begin{itemize}
-  \item the Spence terms of $\delta_r$, $-\Phi(-(\Es-\Ep)/\Ep)-\Phi((\Es-\Ep)/\Es)$, are \emph{exactly}
+  \item the Spence terms of $\delta_r$ ($\Phi$ is the dilogarithm, $\Phi(x)=-\int_0^x\ln|1-y|\,dy/y$), $-\Phi(-(\Es-\Ep)/\Ep)-\Phi((\Es-\Ep)/\Es)$, are \emph{exactly}
     $\tfrac12\ln^2(\Es/\Ep)$ (dilogarithm identity, checked numerically at two kinematics) \tagE. So $\delta_r$ has
     \emph{no} angle-dependent Spence term;
   \item the unfolding (IV.2) is Eq.~(\ref{eq:mt}) solved for $\sigma(\Es,\Ep)$. The tails are computed from a
     model of $\sigma$, and the procedure is iterated ([MT] \S IV.B, pp.~214--217).
 \end{itemize}
-On pp.~216--217 Mo and Tsai recommend interpolating the model \emph{along lines of constant missing mass}.
+On pp.~216--217 Mo and Tsai recommend interpolating the model \emph{along lines of constant missing mass} $W$, the
+invariant mass of the hadronic final state.
 The original code does not do that; radcor++ does by default (\S\ref{sec:model}, B-11).
 
 \section{What the code implements: Stein Eq.~(A82)}

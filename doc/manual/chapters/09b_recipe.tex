@@ -15,7 +15,7 @@ lost energy by radiating a photon, before or after the scattering, so they reall
   \item at the same beam energy and a \textbf{higher $E'$} (smaller $\nu$), if it was emitted after.
 \end{itemize}
 To remove this effect at one measured point, radcor++ needs to know the Born (photon-free) cross section at all those
-other kinematics, down to the elastic threshold, at the same angle. For a whole spectrum this is a triangle in the
+other kinematics, all the way to the elastic threshold (the smallest $\nu$ possible), at the same angle. For a whole spectrum this is a triangle in the
 plane of beam energy and $E'$ (Fig.~\ref{fig:recipe-coverage}).
 
 Your measured spectra cover only a thin line of that triangle. The rest has to come from a \textbf{model} of the
@@ -128,7 +128,8 @@ python3 examples/recipe/recipe.py examples/recipe/data_one_energy.csv out_one
         spectrum outside the measured nu range
 \end{lstlisting}
     Each run has one angle. If your acceptance spans several degrees, bin in angle or correct to the central angle
-    first.
+    first. Points with a cross section $\le0$ are replaced by the mean of their neighbours (\S\ref{sec:B13}); remove
+    or merge them beforehand if your spectrum has any.
 
   \item \textbf{Prepare the measured spectra} (before radcor++).\label{step:data}
     \emph{Data:} radiated cross sections with all experimental corrections, and the material. \emph{Model:}
@@ -178,7 +179,8 @@ python3 examples/recipe/recipe.py examples/recipe/data_one_energy.csv out_one
     \begin{itemize}
       \item the other model (retuned): usually the largest;
       \item the model spectra twice as far apart: checks step~\ref{step:fill};
-      \item the soft-photon cut $\Delta$ at 5 and 20~MeV instead of 10: a correct result does not depend on it;
+      \item the soft-photon cut $\Delta$ at 5 and 20~MeV instead of 10: the formula takes the cross section as
+        constant within $\Delta$, so the result moves where the cross section is steep (\S\ref{sec:cute});
       \item the material after the target $+10\%$ (use your own uncertainty).
     \end{itemize}
     It also computes the \emph{model-ratio} result (Sec.~\ref{sec:recipe-choice}) as a cross-check.
@@ -322,8 +324,8 @@ statistical error, unfolded with $\Delta=5$, 10 and 20~MeV. The observed spread 
 copies), and neighbouring points are nearly uncorrelated (median correlation $-0.10$ to $-0.02$). The old column underestimates the spread by a
 factor 1.9--2.3 (median). The spread itself depends on the cut: 2.83, 2.49 and 2.27\% (median) for $\Delta=5$, 10
 and 20~MeV. A smaller $\Delta$ moves more of the correction into the integrals over the neighbouring points, and
-the unfolding amplifies their noise more; the Born values do not depend on $\Delta$ (\S\ref{sec:cute}), only
-their statistical error does.
+the unfolding amplifies their noise more. The Born values themselves move much less with $\Delta$ (median 0.5\%
+between 5 and 20~MeV on E94-010, \S\ref{sec:cute}); that change is a systematic error, while this one is statistical.
 
 \section{Polarized data}
 
@@ -341,7 +343,7 @@ differences (Chapter~\ref{ch:polarized}).
   \item Quote the Born result with its statistical error (Eq.~\ref{eq:stat-unfold}) and the radiative-correction
     systematic error from step~\ref{step:syst}, including the difference to the model ratio.
   \item Add the systematic error of the radiating formula itself. The comparison with an independent code
-    (\S\ref{sec:externals}) leaves about 1--2\% for E94-010-like material, mostly from the region where both electrons
-    emit a hard photon; it grows with the product of the thicknesses before and after the vertex, so thick targets
-    need their own estimate.
+    (\S\ref{sec:externals}) leaves about 1--2\% for E94-010-like material, mostly from events in which the electron
+    emits a hard photon both before and after the scattering, which the formula neglects. It grows with the product of
+    the thicknesses before and after the vertex, so thick targets need their own estimate.
 \end{enumerate}

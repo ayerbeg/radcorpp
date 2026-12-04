@@ -39,7 +39,7 @@ static void usage() {
                "keys: internal external collisional_loss finite_acc radiate delta(=cute) simpson_min(=num)\n"
                "      simpson_step(=del) nitt amass deltas deltap\n"
                "      b del_overwrite spence_legacy ejsz_cap spline_bug spline_y2zero tbta_lag radiate_overwrite stat_legacy\n"
-               "      es_interp(=w|nufrac)\n"
+               "      es_interp(=w|nufrac) terp_offset\n"
                "      acc_cells legacy (legacy=1 turns on all known defects of the original Fortran)\n"
                "--fortran: reproduce the original Fortran exactly (defects, E94-010 corrections, float)\n";
 }

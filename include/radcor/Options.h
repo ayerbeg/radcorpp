@@ -56,13 +56,16 @@ struct Options {
                                  //      false = at fixed nucleon invariant mass W, which keeps the
                                  //      quasi-elastic and resonance peaks at their physical positions
                                  //      (manual, "Beam-energy interpolation"). Key: es_interp=nufrac|w
+  bool terp_offset = false;      // B-12: TERP (U:886-887, P:888-889) divides the linear interpolation on the
+                                 //      first two intervals of a spectrum by (dx + 1e-5), which lowers the
+                                 //      model there by dx/(dx+1e-5); false = plain linear interpolation
 
   // --- finite-acceptance tables input/<cell>_qfs_finite_acceptance.out, by spectrum index ---
   std::vector<std::string> acc_cells;
 };
 
 // Settings of the original Fortran programs (unpolarized U or polarized P): its defects (B-1,
-// B-2, B-3, B-4, B-9, B-10, B-11) and, for U, the E94-010 collisional losses and acceptance tables. With
+// B-2, B-3, B-4, B-9, B-10, B-11, B-12) and, for U, the E94-010 collisional losses and acceptance tables. With
 // --precision float the output is then byte-identical to the Fortran. Used by "radcor --fortran".
 void setFortranDefaults(Options& opts, bool polarized);
 
