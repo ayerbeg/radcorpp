@@ -2,6 +2,7 @@
 // formats, plus the optional details/ROOT tables. No file parsing here (see Input.cpp).
 #include "radcor/Run.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
@@ -111,6 +112,17 @@ template <class T>
 static int runUnpolT(const RunInput& in, const Options& opt, const RunFiles& files) {
   checkInput(in);
   if (in.kind != "unpol") throw std::runtime_error("unpolarized run needs an unpolarized input");
+  // B-13: the original silently replaces interior points with xs <= 0; radcor++ stops unless asked
+  if (!opt.fill_nonpositive) {
+    const auto bad = nonPositivePoints(in);
+    if (!bad.empty()) {
+      std::string msg = "input has interior points with a cross section <= 0 (manual, B-13):";
+      for (const auto& b : bad) msg += "\n  " + b;
+      msg += "\nremove or merge them, or use --set fill_nonpositive=1 to replace each by the mean of its neighbours"
+             " as the original program does";
+      throw std::runtime_error(msg);
+    }
+  }
   const int ne = static_cast<int>(in.spectra.size());
   const int nitt = opt.nitt_override > 0 ? opt.nitt_override : in.nitt;
   const std::string settings = runSettings<T>("unpol", opt, in, nitt);
@@ -137,7 +149,7 @@ static int runUnpolT(const RunInput& in, const Options& opt, const RunFiles& fil
       T& x = R.xs[j - 1];
       x = x * rn;
       R.stat[j - 1] = R.stat[j - 1] * rn;
-      if (j >= 2 && j <= np - 1 && x <= T(0)) {
+      if (opt.fill_nonpositive && j >= 2 && j <= np - 1 && x <= T(0)) {
         if (R.xs[j - 2] != T(0) && R.xs[j] != T(0)) {
           x = (R.xs[j - 2] + R.xs[j]) / T(2);
           R.stat[j - 1] = R.stat[j - 2] + R.stat[j];
@@ -172,6 +184,28 @@ static int runUnpolT(const RunInput& in, const Options& opt, const RunFiles& fil
         if (ss >> a >> b >> c >> d) { accNu[i].push_back(T(a)); accF[i].push_back(T(d)); }
       }
     }
+    // B-6: the factor is read at the nominal nu (main output) and at the shifted nu (details);
+    // outside the nu range of the table the original extrapolates a cubic. radcor++ stops unless asked.
+    if (!opt.acc_extrapolate) {
+      std::string msg;
+      for (int i = 0; i < ne; ++i) {
+        if (accNu[i].size() < 2) { msg += "\n  spectrum " + std::to_string(i + 1) + ": empty acceptance table"; continue; }
+        const double lo = double(*std::min_element(accNu[i].begin() + 1, accNu[i].end()));
+        const double hi = double(*std::max_element(accNu[i].begin() + 1, accNu[i].end()));
+        const double shift = opt.collisional_loss ? lossOf(in.spectra[i].lossS, opt.deltas, i) + lossOf(in.spectra[i].lossP, opt.deltap, i) : 0.0;
+        const auto& nu = in.spectra[i].configs[0].nu;
+        const double nlo = std::min(nu.front(), nu.front() - shift), nhi = std::max(nu.back(), nu.back() - shift);
+        if (nlo < lo || nhi > hi) {
+          std::ostringstream m;
+          m << "\n  spectrum " << i + 1 << " (E0=" << in.spectra[i].e0 << "): table covers nu = " << lo << "-" << hi
+            << " MeV, the data need " << nlo << "-" << nhi << " MeV";
+          msg += m.str();
+        }
+      }
+      if (!msg.empty())
+        throw std::runtime_error("finite_acc: acceptance factor needed outside its table (manual, B-6):" + msg +
+                                 "\nuse tables that cover the data, or --set acc_extrapolate=1 to extrapolate as the original program does");
+    }
   }
 
   // Output header (U:171-190); written before the run as in the Fortran.
@@ -195,6 +229,8 @@ static int runUnpolT(const RunInput& in, const Options& opt, const RunFiles& fil
   const auto& sp = eng.spectra();
 
   std::vector<DetailRow> rows;
+  std::vector<int> zeroInput;          // B-8: spectra and nu of input points equal to zero
+  std::vector<double> zeroInputNu;
   for (int i = 0; i < ne; ++i)
     for (int j = 1; j <= sp[i].np; ++j) {
       const auto& p = res[i][j];
@@ -231,7 +267,10 @@ static int runUnpolT(const RunInput& in, const Options& opt, const RunFiles& fil
         const auto& p = res[i][j];
         meas[j] = p.xs_in;
         born[j] = p.xs_born;
-        const T scale = born[j] / meas[j];
+        // B-8: the original divides by the input value; a zero input point gives Inf/NaN there.
+        // radcor++ takes the scaled input errors as 0 for such a point (as the details output) and warns.
+        if (meas[j] == T(0)) zeroInput.push_back(i + 1), zeroInputNu.push_back(double(sp[i].es - sp[i].ep[j]));
+        const T scale = meas[j] != T(0) ? born[j] / meas[j] : T(0);
         // B-10: Born = (meas - tails)/C, so d(Born) = d(meas)/C; the Fortran keeps the relative error
         statBorn[j] = opt.stat_legacy ? raw[i].stat[j - 1] * scale : raw[i].stat[j - 1] / p.softFactor;
         const T systRC = std::abs(meas[j] - born[j]) * T(in.spectra[i].rcSys);
@@ -261,6 +300,10 @@ static int runUnpolT(const RunInput& in, const Options& opt, const RunFiles& fil
       }
     }
   }
+  for (size_t k = 0; k < zeroInput.size(); ++k)
+    std::cerr << "warning: spectrum " << zeroInput[k] << ", nu=" << zeroInputNu[k]
+              << ": input cross section is 0; the scaled input errors of this point are set to 0"
+                 " (the original gives Inf/NaN, manual B-8)\n";
   if (!files.details.empty()) writeDetailsText(joinPath(files.dir, files.details), rows, settings);
   if (!files.root.empty() && !writeDetailsRoot(joinPath(files.dir, files.root), rows, settings))
     std::cerr << "warning: built without ROOT, no ROOT file written\n";

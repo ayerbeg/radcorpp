@@ -129,7 +129,8 @@ read but not used: their only uses are in comments (\U{296}, \U{311}, \U{348}). 
   \item Coverage: the model is only as good as the region of the $(\Es',\Ep')$ plane your spectra cover
     (Fig.~\ref{fig:kinematics}). Below the first $\nu$ of each spectrum the model is zero.
   \item Points with $\sigma\le0$ that have non-zero neighbours are replaced by the neighbours' average (\U{346--361};
-    B-13). An isolated zero gives Inf/NaN in the error columns (B-8).
+    B-13). An isolated zero gives Inf/NaN in the error columns (B-8). radcor++ stops on the first case unless
+    \code{fill\_nonpositive=1}, and warns on the second (\S\ref{sec:inputsafety}).
   \item $\code{NE}\le13$ and $\code{NP}\le1499$ (array sizes).
 \end{enumerate}
 
@@ -247,8 +248,9 @@ Table & $E_0$ [MeV] & table $\nu$ range [MeV] & data $\nu$ range [MeV] \\
   \centering
   \includegraphics[width=\linewidth]{figures/finiteacc.pdf}
   \caption[Finite-acceptance factor]{\code{XSfc/XSf} in the official 2004 output, one panel per beam energy; the grey
-  band is the $\nu$ range of the acceptance table used. For the five lower energies the tables cover the data (effects of
-  1--15\% at low $\nu$). At 5058~MeV (log scale) the cubic extrapolation outside the table produces factors up to
+  band is the $\nu$ range of the acceptance table used. For the five lower energies the tables cover the output points
+  except the first one at 862~MeV (effects of 1--15\% at low $\nu$); the details output also reads the factor at the
+  $\nu$ shifted by the collisional loss and at the last point, a few MeV outside the tables. At 5058~MeV (log scale) the cubic extrapolation outside the table produces factors up to
   \numaccmax. \code{XSfc} at 5~GeV is meaningless outside $\approx1750$--3150~MeV.}
   \label{fig:finiteacc}
 \end{figure}
@@ -302,6 +304,7 @@ dead code (\code{V}, \code{WM}, \code{FMIN}, \code{GAMMA}, \code{TAILPL}, \code{
 \end{tabular}
 \end{table}
 
-Differences of radcor++ with \code{--fortran} that do not affect results: the acceptance files are read only if \code{finite\_acc=1}, while the Fortran
-always reads them. Inconsistent inputs (\code{NE} out of range, polarized configurations with different point lists)
+Differences of radcor++ with \code{--fortran} that do not affect results on the E94-010 input: the acceptance files are
+read only if \code{finite\_acc=1}, while the Fortran always reads them; a zero input point gives finite error columns
+and a warning instead of Inf/NaN (B-8). Inconsistent inputs (\code{NE} out of range, polarized configurations with different point lists)
 stop with a message instead of running into undefined behaviour.

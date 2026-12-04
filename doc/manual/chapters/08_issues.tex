@@ -6,8 +6,8 @@ Two kinds of problem are listed here:
   \item \textbf{defects of the original Fortran} (B-$n$): the code does not do what it says or what its source paper
     says. radcor++ fixes by default those that change results on normal input (B-1 to B-4, B-9 to B-12), each with
     its own switch, and \code{--fortran} reproduces them. B-5 and B-7 (uninitialised memory) cannot occur in the C++.
-    B-6 (only with the E94-010 acceptance option), B-8 (only with a zero cross section in the input) and B-13 (only with
-    non-positive points) are still present;
+    For B-6, B-8 and B-13, which concern unusual input, radcor++ stops with a message or warns instead of silently
+    producing a questionable number (\S\ref{sec:inputsafety});
   \item \textbf{physics limitations} (Ph-$n$): the method itself, in radcor++ as in the original; the question is
     whether the approximation is adequate.
 \end{itemize}
@@ -61,10 +61,11 @@ plain numerical error.
   \item[B-5] \code{INTERP} is passed the uninitialised scalar \code{DUMMY} as an error array and copies it (\U{707},
     \U{1593--1597}). The values are not used. No numerical effect, but the behaviour is undefined.
   \item[B-6] Finite-acceptance extrapolation: \code{XSfc} at 5058~MeV is wrong by factors up to \numaccmax\ outside the
-    table range (\S\ref{sec:finiteacc}).
+    table range (\S\ref{sec:finiteacc}). radcor++ now stops instead (\S\ref{sec:inputsafety}).
   \item[B-7] Polarized code: \code{JSTRT} and \code{NDAT} are never initialised (\Pl{358}, \Pl{282}).
-  \item[B-8] Division by zero in the error columns if an input point is zero (\U{592}, \U{603}). Negative Born values
-    are not clipped and propagate through the model.
+  \item[B-8] Division by zero in the error columns if an input point is zero (\U{592}, \U{603}). radcor++ now warns and
+    keeps the columns finite (\S\ref{sec:inputsafety}). Negative Born values are not clipped and propagate through the
+    model; that is not a defect, since a cross-section difference or a noisy point near zero can be negative.
 \end{description}
 
 \subsection{B-9: thicknesses set after the integrals}
@@ -120,21 +121,73 @@ tails of neighbouring points. \textbf{Fixed} in radcor++ (plain linear interpola
 \label{sec:B13}
 In the unpolarized program, a point that is neither the first nor the last of its spectrum and whose cross section is
 zero or negative is replaced by the mean of its two neighbours, provided both are non-zero, and its statistical error
-by the \emph{sum} of theirs (\U{346--361}; radcor++ \code{src/Run.cpp}, the same in every mode). The comment in the
-code calls it filling ``holes'' where spectra are not continuous, and adds ``probably not the safest way''. Three
-things are wrong with it \tagE:
+by the \emph{sum} of theirs (\U{346--361}). The comment in the code calls it filling ``holes'' where spectra are not
+continuous, and adds ``probably not the safest way''. Three things are wrong with it \tagE:
 \begin{itemize}
   \item a negative value can be an honest statistical fluctuation of a small cross section; replacing it biases the
     spectrum upwards there, and nothing is reported;
   \item the error assigned is the sum of the neighbours' errors, not the error of their mean (which would be half the
-    sum in quadrature), so the point gets roughly three times the right weight of uncertainty;
+    sum in quadrature), so the point gets roughly three times the right uncertainty;
   \item the normalisation \code{RNORME} is applied point by point in the same loop, so the right neighbour enters the
     mean before it is normalised: with \code{RNORME}${}\ne1$ the replacement value is wrong by a factor
     $(1+\code{RNORME})/(2\,\code{RNORME})$.
 \end{itemize}
-The E94-010 input has no such point, so none of the results in this manual is affected. radcor++ still does exactly
-what the original does here, in all modes; it is not yet switchable. Until it is, remove or merge non-positive
-points before the run. The polarized program does not do this, since cross-section differences can be negative.
+radcor++ now stops instead (\S\ref{sec:inputsafety}).
+
+\section{Input safety: B-6, B-8 and B-13 in radcor++}
+\label{sec:inputsafety}
+
+The three defects of this section have something in common: on unusual input, the original program produces a
+number without saying that the number is questionable. None of them affects the E94-010 unfolding with the radcor++
+defaults; B-6 appears only with the E94-010 acceptance option, and the runs that use it keep the original behaviour
+through \code{--fortran}. No result elsewhere in this manual changes. The fix is the same in spirit for all three: radcor++ either
+stops with a message that names the points involved and the way out, or, where stopping would be out of proportion,
+warns and keeps the output well defined. The original behaviour stays available through an option, and
+\code{--fortran} (and \code{legacy=1}) selects it, so the exact reproduction of the original is unchanged. All three
+are checked on every build by the test \code{input\_safety} (\code{tests/test\_safety.py}), which feeds each case to
+the program and checks both the default and the original behaviour.
+
+\paragraph{B-13, non-positive points.} \emph{Scope:} general. It concerns any unpolarized input, data or model, that
+has a point with $\sigma\le0$ inside a spectrum; the E94-010 input has none. The polarized program never did this, since
+cross-section differences can be negative, and radcor++ does not either. \emph{Behaviour now:} by default the run
+stops before any calculation, and lists every such point with its spectrum, point number, $\nu$ and value;
+\code{radcor check} reports the same list as a problem and exits with code 3. A zero or negative point at the first or
+last position of a spectrum, or next to a zero neighbour, is not affected, because the original does not replace those
+either; that keeps, for example, a model that is zero below a threshold usable. \emph{Option:}
+\code{fill\_nonpositive=1} replaces the points as the original does, including the summed error and the
+normalisation quirk, and \code{radcor check} then lists them as notes. \emph{Code:} the function
+\code{nonPositivePoints} (\code{src/Input.cpp}, declared in \code{include/radcor/Input.h}) finds the points by running the
+original loop on a copy of the input, so that a point that becomes non-zero by its own replacement counts as a
+neighbour exactly as in the Fortran; the driver \code{runUnpolT} (\code{src/Run.cpp}) calls it before the run and
+throws, and performs the replacement only when \code{fill\_nonpositive} is set. \emph{What to do:} merge bins so that no
+point is non-positive, or remove the points; if they are genuine fluctuations of a small cross section, merging is the
+right choice, because removing them biases the spectrum upwards as well.
+
+\paragraph{B-8, a zero input point.} \emph{Scope:} general, any unpolarized input with $\sigma=0$ at a point that is not
+replaced (with B-13 stopping on interior points, this means the first or last point of a spectrum, or a point next to
+a zero neighbour). \emph{Behaviour of the original:} the error columns of the main output scale the input errors by
+\code{XSf/XSi}, a division by zero, which writes Inf or NaN. \emph{Behaviour now:} the run continues; for that point the
+scaled input errors are taken as 0, the same rule the details output already used, and a warning on the error stream
+names the spectrum and $\nu$. The Born value itself is not affected. Stopping was judged out of proportion, since a zero
+at the edge of a model spectrum is legitimate. \emph{Option:} none. Reproducing Inf or NaN has no use, and the E94-010
+input, on which the exact reproduction is tested, has no zero point, so \code{--fortran} uses the same guard.
+\emph{Code:} the output loop of \code{runUnpolT} (\code{src/Run.cpp}), comment ``B-8''.
+
+\paragraph{B-6, acceptance factor outside its table.} \emph{Scope:} the extrapolation itself is general: the
+interpolation routine used for the factor (S.~Choi's \code{INTERP} in mode 15) extrapolates a cubic outside the
+table, for any table. The option that uses it, \code{finite\_acc=1}, exists only for E94-010, whose six QFS tables
+are the only ones available. With those tables it happens grossly at 5058~MeV, where the table covers only part of
+the data (Table~\ref{tab:acc}), and mildly at every other energy: the factor is also read at the $\nu$ shifted by the
+collisional loss (2.8--3.8~MeV lower) and at the last point of each spectrum, which lie 3--20~MeV outside the tables,
+and at 862~MeV the first point (15.5~MeV) lies below the start of the table (20~MeV). The default stop therefore applies
+to the E94-010 tables at every energy; the runs of this manual that keep the acceptance factor set
+\code{acc\_extrapolate=1} explicitly, to remain comparable with the original. \emph{Behaviour now:} with \code{finite\_acc=1} the run stops before any calculation if any
+$\nu$ at which the factor will be read lies outside its table. Both $\nu$ grids are checked, the nominal one of the main
+output and the one shifted by the collisional loss of the details output; the message gives, per spectrum, the range
+of the table and the range needed. \emph{Option:} \code{acc\_extrapolate=1} extrapolates as the original;
+\code{--fortran} sets it, so the original output with its meaningless 5058~MeV values (Fig.~\ref{fig:finiteacc}) is still
+reproduced byte for byte. \emph{Code:} right after the tables are read in \code{runUnpolT} (\code{src/Run.cpp}),
+comment ``B-6''. \emph{What to do:} use tables that cover the data, or leave \code{finite\_acc} off.
 
 \section{Choices that change the result}
 \label{sec:b}

@@ -77,11 +77,11 @@ interpolates linearly at fixed $W$ (\S\ref{sec:esinterp}). With real data these
 regions should be filled with a model, as Chapter~\ref{ch:recipe} explains. Second, the elastic radiative tail must
 already be subtracted.
 
-One more thing happens to the input without a message, as in the original program. In an unpolarized run, a point
-other than the first or last of its spectrum whose cross section is zero or negative is replaced by the mean of its two
-neighbours, and its statistical error by the \emph{sum} of theirs (\S\ref{sec:B13}). This was meant to fill holes in a
-spectrum. A negative value that is a genuine statistical fluctuation is therefore not used as measured. If your data can
-have such points, merge bins or remove the points before the run.
+Two cases are treated differently from the original program (\S\ref{sec:inputsafety}). A point other than the first
+or last of its spectrum with a cross section $\le0$ stops an unpolarized run, with a list of such points; the original
+silently replaced it by the mean of its neighbours (B-13), and \code{--set fill\_nonpositive=1} still does. Merge bins or
+remove the points. A point with cross section exactly 0 at the edge of a spectrum runs, with a warning, and its scaled
+errors are set to 0 instead of Inf (B-8).
 
 What the cross section must be: fully corrected for everything \emph{except} radiation (efficiencies, dead time,
 acceptance, backgrounds), and \emph{not} corrected for radiation (\S\ref{sec:concepts-input}). The errors do not enter
@@ -198,7 +198,7 @@ radcor++ and the original program give byte-identical output on them (Part~\ref{
 \paragraph{Screen output.} radcor++ prints the settings, then one line per spectrum and pass (beam energy, pass
 number). The settings are also stored in the details and ROOT files, but not in the main output file, so
 keep the log if you use only the main output.
-\lstinputlisting[style=base,language=plain,basicstyle=\ttfamily\footnotesize,lastline=7]{examples/mini/output/cpp.log}
+\lstinputlisting[style=base,language=plain,basicstyle=\ttfamily\footnotesize,lastline=8]{examples/mini/output/cpp.log}
 (and so on up to pass 10).
 
 \paragraph{Main output} (\code{output/mini\_born.dat}, complete):
@@ -212,7 +212,7 @@ E94-010 collisional shift on, only the details output gives it correctly, \S\ref
 
 \paragraph{Details output} (\code{--details}; complete). The file starts with comment lines: what the columns
 are, then the run settings (lines starting with \code{\#!}):
-\lstinputlisting[style=base,language=plain,basicstyle=\ttfamily\footnotesize,lastline=9,breaklines=true]{examples/mini/output/details_head.txt}
+\lstinputlisting[style=base,language=plain,basicstyle=\ttfamily\footnotesize,lastline=10,breaklines=true]{examples/mini/output/details_head.txt}
 The table has 18 columns, too wide for this page. It is shown here in three parts: the kinematics, the terms of the
 calculation, and the RC factor with the errors. The column \code{conf} (always 1 for unpolarized) is omitted.
 \lstinputlisting[style=base,language=plain,basicstyle=\ttfamily\footnotesize]{examples/mini/output/details_kin.txt}

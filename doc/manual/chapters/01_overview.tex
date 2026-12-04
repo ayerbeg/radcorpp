@@ -69,8 +69,8 @@ What & Result & Status \\
 \midrule
 Fidelity to the original & \code{--fortran} output byte-identical to the Fortran, unpolarized and polarized
   (\S\ref{sec:parity}) & established, on every build \\
-Defects of the original & B-1 to B-13 found and measured; those that change results on normal input are fixed by default and
-  switchable; B-6, B-8 and B-13 remain, for unusual input only (Chapter~\ref{ch:issues}) & established \\
+Defects of the original & B-1 to B-13 found and measured; those that change results are fixed by default and switchable; on the unusual
+  inputs of B-6, B-8 and B-13 radcor++ stops or warns (Chapter~\ref{ch:issues}) & established, on every build \\
 Iteration and integration & converged after 5 passes; Simpson integrals to \numsimpsonmax\% (\S\ref{sec:numerics})
   & established, on every build \\
 Closure & unfold(radiate($\sB$)) returns $\sB$ to \numclosmax\% on every point (\S\ref{sec:closure})
@@ -105,7 +105,7 @@ independent calculation on your own kinematics is advisable before quoting a res
 \begin{shell}
 # in the top directory of radcor++
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j8
-ctest --test-dir build                        # parity with the original, physics tests (about 1 min)
+ctest --test-dir build                        # parity, input safety, physics tests (about 1 min)
 
 build/radcor check unpol --input mydata.csv   # validate an input
 build/radcor unpol --input mydata.csv --details details.txt --root details.root
@@ -150,6 +150,40 @@ at $E_0=862$, 1717, 2580, 3382, 4239 and 5058~MeV, 1031 points (Fig.~\ref{fig:sp
   spectrum. At the higher energies the first point is far above the elastic peak.}
   \label{fig:spectra}
 \end{figure}
+
+\section{Credits, citation and licence}
+\label{sec:credits}
+
+The physics and the algorithm of radcor++ are not new; they are the work of the people below, and radcor++ is a
+translation, a set of fixes and a validation of their programs.
+\begin{description}[leftmargin=1.5em]
+  \item[L.~W.~Mo and Y.~S.~Tsai] The theory and the iterative unfolding method~\cite{MT}.
+  \item[S.~Stein \emph{et al.} (SLAC)] The radiating formula used by the code, Eq.~(A82)~\cite{Stein}.
+  \item[G.~Miller] The basis of the original program, Eq.~(A.V.5) of his thesis~\cite{Miller}.
+  \item[L.~Whitney (SLAC)] Author of the original unfolding program \code{radcor}. The version distributed with
+    \code{nradcor} is an adaptation made at Saclay (``PROGRAMME WHITNEY ADAPTE AU SUN''); the person who made it is not
+    named in the source. It is kept unchanged in \code{fortran/whitney/}.
+  \item[K.~Slifer (Temple University, 2003--2005)] Author of \code{nradcor}, the program translated here, written for
+    JLab experiment E94-010: cleaned code and a new input format, the Stein formalism for the soft factor and the
+    integrands, the collisional-loss shift and the finite-acceptance correction, and the polarized version. His sources
+    are in \code{fortran/unpolarized/} and \code{fortran/polarized/}, and his description of the changes~\cite{Slifer}
+    in \code{fortran/slifer\_newcodes.pdf}.
+  \item[S.~Choi] The interpolation routine \code{INTERP} (``Interpol\_1dim'') used in the output stage.
+  \item[W.~H.~Press, S.~A.~Teukolsky, W.~T.~Vetterling and B.~P.~Flannery] The cubic-spline routines
+    \code{SPLINE}/\code{SPLINT}, from \emph{Numerical Recipes}~\cite{NR}.
+  \item[The JLab E94-010 collaboration (Hall~A)] The $^3$He spectra and finite-acceptance tables in
+    \code{data/e94010/}. The acceptance tables were made with QFS, the quasi-free scattering code of J.~W.~Lightbody
+    Jr.\ and J.~S.~O'Connell. The polarized example comes from a Hall~C kinematics (5.775~GeV, $13.07^\circ$); its
+    first seven spectra are model input from MAID2003 plus a Hall~C model.
+\end{description}
+The C++ translation, its validation and this manual were made by C.~Ayerbe (JLab) with the help of Claude
+(Anthropic).
+
+\paragraph{How to cite.} If you use radcor++, please cite Mo and Tsai~\cite{MT} and Stein \emph{et al.}~\cite{Stein},
+and acknowledge Whitney's and Slifer's programs.
+
+\paragraph{Licence.} No licence has been chosen yet for the C++ code. The Fortran programs in \code{fortran/} remain
+the work of their authors and are included unchanged, for reference and validation.
 
 \section{Status and plans}
 \begin{itemize}

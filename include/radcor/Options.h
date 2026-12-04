@@ -59,13 +59,18 @@ struct Options {
   bool terp_offset = false;      // B-12: TERP (U:886-887, P:888-889) divides the linear interpolation on the
                                  //      first two intervals of a spectrum by (dx + 1e-5), which lowers the
                                  //      model there by dx/(dx+1e-5); false = plain linear interpolation
+  bool fill_nonpositive = false; // B-13: unpolarized input, an interior point with xs <= 0 and non-zero neighbours is
+                                 //      replaced by the neighbours' mean, its stat error by their sum (U:346-361);
+                                 //      false = the run stops and lists such points (nonPositivePoints, Input.h)
+  bool acc_extrapolate = false;  // B-6: finite_acc=1 reads the acceptance factor outside the nu range of its table
+                                 //      by cubic extrapolation (INTERP mode 15); false = the run stops instead
 
   // --- finite-acceptance tables input/<cell>_qfs_finite_acceptance.out, by spectrum index ---
   std::vector<std::string> acc_cells;
 };
 
 // Settings of the original Fortran programs (unpolarized U or polarized P): its defects (B-1,
-// B-2, B-3, B-4, B-9, B-10, B-11, B-12) and, for U, the E94-010 collisional losses and acceptance tables. With
+// B-2, B-3, B-4, B-6, B-9, B-10, B-11, B-12, B-13) and, for U, the E94-010 collisional losses and acceptance tables. With
 // --precision float the output is then byte-identical to the Fortran. Used by "radcor --fortran".
 void setFortranDefaults(Options& opts, bool polarized);
 

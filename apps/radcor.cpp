@@ -39,7 +39,7 @@ static void usage() {
                "keys: internal external collisional_loss finite_acc radiate delta(=cute) simpson_min(=num)\n"
                "      simpson_step(=del) nitt amass deltas deltap\n"
                "      b del_overwrite spence_legacy ejsz_cap spline_bug spline_y2zero tbta_lag radiate_overwrite stat_legacy\n"
-               "      es_interp(=w|nufrac) terp_offset\n"
+               "      es_interp(=w|nufrac) terp_offset fill_nonpositive acc_extrapolate\n"
                "      acc_cells legacy (legacy=1 turns on all known defects of the original Fortran)\n"
                "--fortran: reproduce the original Fortran exactly (defects, E94-010 corrections, float)\n";
 }
@@ -111,7 +111,12 @@ int main(int argc, char** argv) {
 
     if (cmd == "check") {
       std::cout << radcor::describeInput(in);
-      const auto problems = radcor::validate(in);
+      auto problems = radcor::validate(in);
+      // B-13: interior points with xs <= 0 stop the run unless fill_nonpositive=1 (then only noted)
+      for (const auto& p : radcor::nonPositivePoints(in)) {
+        if (opt.fill_nonpositive) std::cout << "  note: point <= 0, will be replaced by the neighbours' mean: " << p << "\n";
+        else problems.push_back("cross section <= 0 (B-13; fill_nonpositive=1 to replace): " + p);
+      }
       for (const auto& p : problems) std::cout << "  problem: " << p << "\n";
       std::cout << (problems.empty() ? "input OK\n" : "input NOT usable\n");
       return problems.empty() ? 0 : 3;

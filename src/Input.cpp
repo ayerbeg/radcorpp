@@ -489,6 +489,23 @@ std::vector<std::string> validate(const RunInput& in) {
   return p;
 }
 
+std::vector<std::string> nonPositivePoints(const RunInput& in) {
+  std::vector<std::string> p;
+  if (in.kind != "unpol") return p;
+  for (size_t i = 0; i < in.spectra.size(); ++i) {
+    const auto& s = in.spectra[i];
+    if (s.configs.empty()) continue;
+    std::vector<double> x = s.configs[0].xs;  // sign and zero-ness do not depend on norm > 0
+    for (size_t j = 1; j + 1 < x.size(); ++j)
+      if (x[j] <= 0 && x[j - 1] != 0 && x[j + 1] != 0) {
+        p.push_back("spectrum " + std::to_string(i + 1) + " (E0=" + num(s.e0) + "): point " + std::to_string(j + 1) +
+                    ", nu=" + num(s.configs[0].nu[j]) + ", xs=" + num(x[j]));
+        x[j] = (x[j - 1] + x[j + 1]) / 2;
+      }
+  }
+  return p;
+}
+
 void checkInput(const RunInput& in) {
   const auto p = validate(in);
   if (p.empty()) return;

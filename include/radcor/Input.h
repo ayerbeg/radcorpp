@@ -84,6 +84,12 @@ std::string guessFormat(const std::string& file, const std::string& kind);
 // finite numbers, thicknesses >= 0, norm > 0, the polarized configurations on the same nu list.
 std::vector<std::string> validate(const RunInput& in);
 
+// B-13: the points of an unpolarized input that the original program would silently replace
+// (U:346-361): an interior point with xs <= 0 whose two neighbours are non-zero at the time the
+// loop reaches it. Found by running the same loop on a copy, so a point that becomes non-zero by
+// the replacement counts as a neighbour as in the Fortran. One message per point; empty for pol.
+std::vector<std::string> nonPositivePoints(const RunInput& in);
+
 // validate() and throw std::runtime_error listing every problem.
 void checkInput(const RunInput& in);
 

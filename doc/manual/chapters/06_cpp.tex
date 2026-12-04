@@ -28,7 +28,7 @@ original's defects too. Once the two agree to the last digit, each fix is a clea
 # in the top directory of radcor++
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release   # -DRADCOR_WITH_ROOT=OFF to skip ROOT
 cmake --build build -j8
-ctest --test-dir build                            # the eight tests below, about one minute
+ctest --test-dir build                            # the nine tests below, about one minute
 \end{shell}
 The tests: \code{parity\_fortran} (with \code{--fortran}, the output is byte-identical to that of the original
 Fortran, stored in \code{data/e94010});
@@ -36,7 +36,9 @@ Fortran, stored in \code{data/e94010});
 validation rejecting unsorted input); \code{python\_interface} (Python run identical to the command line);
 \code{fortran\_rebuild} (only if gfortran is found: builds the Fortran from \code{fortran/}, checks it reproduces the
 expected outputs and that radcor++ reproduces it).
-These four check that radcor++ does what the original does. Four more check physics properties that the result must
+These four check that radcor++ does what the original does. \code{input\_safety} checks that the three
+behaviours of the original on unusual input (B-6, B-8, B-13) now stop the run or warn, and that \code{--fortran} still
+reproduces them (\S\ref{sec:inputsafety}). Four more check physics properties that the result must
 have whatever code produced it (\code{tests/test\_physics.py}, \S\ref{sec:autotests}): \code{physics\_closure}
 (folding the unfolded Born and unfolding it again returns it, on every point), \code{physics\_simpson} (the integrals
 are converged), \code{physics\_delta\_data} and \code{physics\_delta\_toy} (the dependence on the soft-photon cut
@@ -141,8 +143,10 @@ Key & Default & \code{--fortran} & Meaning (origin in the original Fortran) \\
 \code{stat\_legacy} & 0 & 1 & B-10: statistical error keeps the input's relative error (U) or is copied (P), instead of stat$/C$ \\
 \code{es\_interp} & \code{w} & \code{nufrac} & B-11: model between beam energies read at fixed $W$ (Mo--Tsai) or at fixed $\nu/E$ (original) \\
 \code{terp\_offset} & 0 & 1 & B-12: the $10^{-5}$ added by \code{TERP} to the interpolation denominator on the first two intervals \\
+\code{fill\_nonpositive} & 0 & 1 & B-13: replace interior points with $\sigma\le0$ by the neighbours' mean; 0 = stop with a list \\
+\code{acc\_extrapolate} & 0 & 1 & B-6: extrapolate the acceptance factor outside its table; 0 = stop \\
 \code{ejsz\_cap} & 0 & 0 & Whitney's 3~MeV cap on the upper $\Ep'$ limit (commented out in U) \\
-\code{legacy} & --- & & \code{legacy=1} switches on B-1, B-2, B-3, B-4, B-9, B-10, B-11 and B-12 together; \code{legacy=0} off \\
+\code{legacy} & --- & & \code{legacy=1} switches on B-1 to B-4, B-6 and B-9 to B-13 together; \code{legacy=0} off \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -161,6 +165,7 @@ radcor unpol (double)
   amass=931.494 b=1.33333
   legacy: del_overwrite=0 spence_legacy=0 ejsz_cap=0 spline_bug=0 tbta_lag=0 radiate_overwrite=0
           stat_legacy=0 es_interp=w terp_offset=0
+          fill_nonpositive=0 acc_extrapolate=0
 \end{plaintext}
 
 \paragraph{Stability scan.} The exact result would not depend on $\Delta$ or on the Simpson settings. The Simpson
@@ -233,8 +238,8 @@ the two agree to the printed precision (checked: $\le5\times10^{-4}$ relative, t
 
 \paragraph{Reading it from Python} (\code{examples/read\_details.py}):
 \lstinputlisting[language=Python]{examples/read_details.py}
-Output on the E94-010 input (\code{--fortran --precision double --set legacy=0}, i.e.\ with the E94-010
-corrections):
+Output on the E94-010 input (\code{--fortran --precision double --set legacy=0 --set acc\_extrapolate=1}, i.e.\
+with the E94-010 corrections):
 \begin{plaintext}
 E0=  862.0 MeV  points= 405  RC=[0.625,2.218]  mean tail fraction=0.428
 E0= 1716.9 MeV  points= 184  RC=[0.443,2.205]  mean tail fraction=0.603

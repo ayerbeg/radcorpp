@@ -128,8 +128,8 @@ python3 examples/recipe/recipe.py examples/recipe/data_one_energy.csv out_one
         spectrum outside the measured nu range
 \end{lstlisting}
     Each run has one angle. If your acceptance spans several degrees, bin in angle or correct to the central angle
-    first. Points with a cross section $\le0$ are replaced by the mean of their neighbours (\S\ref{sec:B13}); remove
-    or merge them beforehand if your spectrum has any.
+    first. A point with a cross section $\le0$ inside a spectrum stops the run (\S\ref{sec:inputsafety}); merge bins
+    or remove such points beforehand.
 
   \item \textbf{Prepare the measured spectra} (before radcor++).\label{step:data}
     \emph{Data:} radiated cross sections with all experimental corrections, and the material. \emph{Model:}
